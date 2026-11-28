@@ -10,6 +10,8 @@ if [ -d "$DIR/.git" ]; then git -C "$DIR" pull -q; else git clone -q https://git
 python3 -m venv "$DIR/venv"
 "$DIR/venv/bin/pip" install -q -r "$DIR/bot/requirements.txt"
 ENVF="$DIR/bot/.env"
+# готовый .env можно заранее положить в /tmp/bot.env (scp с ПК), тогда токен вводить не нужно
+[ -s "$ENVF" ] || { [ -s /tmp/bot.env ] && install -m 600 /tmp/bot.env "$ENVF"; } || true
 if [ ! -s "$ENVF" ]; then
   read -rsp "BOT_TOKEN (ввод не виден): " TOK < /dev/tty; echo
   read -rp "ADMIN_CHAT_ID: " CID < /dev/tty
