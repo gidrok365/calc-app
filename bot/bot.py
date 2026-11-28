@@ -4,6 +4,7 @@ import json
 import logging
 import os
 
+from aiohttp import web
 from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
@@ -313,6 +314,102 @@ async def on_client_doc(q: CallbackQuery, bot: Bot):
             logging.exception("admin notify failed")
 
 
+# ---------- заявки із сайту-калькулятора (server.js шле їх через unix-сокет) ----------
+LEAD_SOCKET = os.environ.get("LEAD_SOCKET", "")  # напр. /var/lib/calcbot/lead.sock; порожньо — вимкнено
+LEAD_SOCKET_GID = int(os.environ.get("LEAD_SOCKET_GID", "1000"))  # група, якій можна писати в сокет (node у контейнері)
+SITE_BUYER = ("code", "address", "email")  # що клієнт заповнює на сайті крім імені й телефону
+
+
+async def site_lead(request: web.Request) -> web.Response:
+    try:
+        raw = await request.json()
+        if not isinstance(raw, dict):
+            raise ValueError("not an object")
+    except Exception:
+        return web.json_response({"ok": False, "error": "bad_json"}, status=400)
+    bot: Bot = request.app["bot"]
+
+    def s(key, n=200):
+        return str(raw.get(key) or "").strip()[:n]
+
+    cfg = clean(raw.get("cfg"))
+    total = calc(cfg)
+    client = {"name": s("name", 100), "phone": s("phone", 20), "city": s("city", 100)}
+    b = {k: s(k) for k in SITE_BUYER if s(k)}
+    tg = raw.get("tg") if isinstance(raw.get("tg"), dict) else {}  # користувач Telegram, перевірений у server.js
+    uid = tg.get("id") if isinstance(tg.get("id"), int) and tg.get("id") > 0 else None
+    tg_name = " ".join(str(tg.get(k) or "") for k in ("first_name", "last_name")).strip()[:100]
+    oid, n = new_order_no()
+    order = {"id": oid, "n": n, "date": date.today().isoformat(), "cfg": cfg, "total": total, "client": client,
+             "buyer": b, "user_id": uid, "user": tg_name or client["name"], "username": str(tg.get("username") or ""),
+             "source": "site", "site_no": s("no", 40)}
+    with_docs = bool(client["name"] and b.get("code") and b.get("address"))
+    kinds = ["kp", "inv", "ctr"] if with_docs else ["kp"]
+    try:
+        docs = {k: await asyncio.to_thread(make_doc, k, order) for k in kinds}
+    except Exception:
+        logging.exception("site lead docs")
+        return web.json_response({"ok": False, "error": "docs"}, status=500)
+    save_order(order)
+    text = describe(cfg, total, client)
+
+    sent = False
+    if uid:
+        try:
+            for k in kinds:
+                pdf, fname, cap = docs[k]
+                await bot.send_document(uid, BufferedInputFile(pdf, filename=fname), caption=cap)
+            await bot.send_message(
+                uid,
+                ("✅ Рахунок і договір сформовано на ваші дані. Перевірте реквізити — якщо щось не так, "
+                 "напишіть нам сюди, менеджер виправить.") if with_docs else
+                ("Це ваша комерційна пропозиція. Щоб отримати рахунок і договір, заповніть дані покупця "
+                 "в калькуляторі й надішліть заявку ще раз."),
+                reply_markup=client_kb(oid),
+            )
+            sent = True
+        except Exception as e:  # клієнт ще не писав боту або заблокував його
+            logging.warning("site lead: send to client %s: %s", uid, e)
+
+    h = html.escape
+    src = (h(tg_name) + (f" @{h(order['username'])}" if order["username"] else "") + f" (id {uid})") if uid else "сайту (не з Telegram)"
+    extra = [f"{BUYER_FIELDS[k][0]}: {h(b[k])}" for k in SITE_BUYER if b.get(k)]
+    if sent:
+        status = "📤 Клієнту надіслано: " + ", ".join(DOC_NAMES[k] for k in kinds)
+    elif uid:
+        status = "⚠️ Клієнту в Telegram не надіслано — зв'яжіться телефоном."
+    else:
+        status = "Клієнт не з Telegram — документи йому не надсилались."
+    if not with_docs:
+        status += "\nДані для рахунку й договору клієнт не заповнив: «✏️ Дані покупця»."
+    pdf, fname, _ = docs["kp"]
+    await bot.send_document(
+        ADMIN_CHAT_ID, BufferedInputFile(pdf, filename=fname),
+        caption=(f"🆕 Заявка № {oid} з калькулятора від {src}\n\n{text}\n"
+                 + ("\n".join(extra) + "\n" if extra else "") + f"\n{status}")[:1024],
+        reply_markup=docs_kb(oid),
+    )
+    return web.json_response({"ok": True, "id": oid, "docs": with_docs, "sent": sent})
+
+
+async def start_lead_api(bot: Bot) -> web.AppRunner | None:
+    if not LEAD_SOCKET:
+        return None
+    app = web.Application(client_max_size=256 * 1024)
+    app["bot"] = bot
+    app.router.add_post("/lead", site_lead)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    await web.UnixSite(runner, LEAD_SOCKET).start()
+    os.chmod(LEAD_SOCKET, 0o660)
+    try:
+        os.chown(LEAD_SOCKET, -1, LEAD_SOCKET_GID)
+    except PermissionError:
+        pass
+    logging.info("site leads on unix:%s", LEAD_SOCKET)
+    return runner
+
+
 @dp.message(Command("orders"))
 async def orders_cmd(m: Message):
     if not is_admin(m.chat.id):
@@ -434,7 +531,12 @@ async def got_contact(m: Message, bot: Bot):
 async def main():
     logging.basicConfig(level=logging.INFO)
     bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    await dp.start_polling(bot)
+    runner = await start_lead_api(bot)
+    try:
+        await dp.start_polling(bot)
+    finally:
+        if runner:
+            await runner.cleanup()
 
 
 if __name__ == "__main__":
