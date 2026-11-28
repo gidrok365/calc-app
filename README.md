@@ -1,7 +1,7 @@
 # Калькулятор побутівок: Telegram Mini App для @calcgidrok_bot
 
 ## Быстрый запуск на Windows
-Скачать https://github.com/gidrok365/calc-app/archive/refs/heads/main.zip, распаковать, дважды щёлкнуть `start.bat`. Он проверит Python, откроет Блокнот с `.env` (впишите BOT_TOKEN и ADMIN_CHAT_ID), поставит зависимости и запустит бота.
+Скачать https://github.com/gidrok365/calc-app/archive/refs/heads/main.zip, распаковать, дважды щёлкнуть `start.bat`. Он проверит Python, спросит BOT_TOKEN и ADMIN_CHAT_ID прямо в окне (создаст `bot\.env` сам), поставит зависимости и запустит бота.
 
 ## Что вставить
 Калькулятор уже опубликован: https://gidrok365.github.io/calc-app/ (GitHub Pages, ветка main, корень). Править его нужно в `index.html` в корне; `webapp/index.html` — копия, держите их одинаковыми.
