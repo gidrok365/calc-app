@@ -71,6 +71,13 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5
 .acts button{flex:1 1 140px;text-align:center;border:1.5px solid var(--ac);background:transparent;color:var(--ac);border-radius:10px;padding:12px;font:inherit;font-weight:800;cursor:pointer}
 .acts .go{background:var(--ac);color:#fff}
 .ms{font-size:14px;color:var(--mute);margin:8px 0 0}
+.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -4px;padding:0 4px 4px}
+.gal button{flex:0 0 78%;max-width:320px;scroll-snap-align:start;border:0;padding:0;background:none;cursor:zoom-in;text-align:left;font:inherit;color:var(--ink)}
+.gal img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--sky)}
+.gal small{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.lb{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center}
+.lb img{max-width:100%;max-height:100%}
+.lb button{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;font-size:26px;cursor:pointer}
 @media (min-width:900px){
 .app{grid-template-columns:minmax(0,1fr) 430px;align-items:start;gap:16px;padding-top:16px}
 .view{height:calc(100vh - 110px);top:16px;margin-top:0}
@@ -90,6 +97,8 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5
 <main>
 <h1>Зберіть побутівку в 3D</h1>
 <p class="sub">Змінюйте довжину, дах, оздоблення, вікна й колір. Модель обертається, ціна рахується одразу. Санвузол, перегородки та внутрішнє оздоблення входять у ціну, зовні на моделі їх не видно.</p>
+
+<div class="card" id="gal" hidden><h2>Як це виглядає</h2><div class="gal" id="galr"></div><span class="hint" id="galh"></span></div>
 
 <div class="card"><h2>Довжина (ширина 2,4 м)</h2><div class="row" id="gL"></div></div>
 
@@ -117,6 +126,8 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5
 </div>
 
 <div class="bar"><div class="in"><div><div class="t">Орієнтовна ціна</div><div class="p" id="tot"></div></div><button class="go" id="up">Надіслати заявку</button></div></div>
+
+<div class="lb" id="lb" hidden><img id="lbi" alt=""><button id="lbx" aria-label="Закрити">×</button></div>
 
 <div class="sheet" id="sheet" hidden>
 <div class="box" role="dialog" aria-modal="true" aria-labelledby="sh">
@@ -205,9 +216,9 @@ til:mkTex(64,64,(g,w,h)=>{g.fillStyle=grad(g,0,0,0,h,[[0,'#fbfbfb'],[.55,'#e4e4e
 };
 const WT={prof:'prof',siding:'sid',panel:'pan'};
 /* реальний розмір одного повтору текстури, м */
-const TS={prof:[.115,1],sid:[1,.3],pan:[1,.21],til:[.35,.35]};
+const TS={prof:[.115,1],sid:[1,.3],pan:[1,.21],til:[.35,.35],pk:[.115,1]};
 const TL=new T.TextureLoader();
-[['prof','tex/c10.jpg',.95,1],['sid','tex/siding.jpg',1.8,1.8],['pan','tex/panel.jpg',1.26,1.26],['til','tex/tile.jpg',2.2,2.2]].forEach(([k,u,w,h])=>TL.load(u,t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;TX[k]=t;TS[k]=[w,h];if(glOk&&cab)build()}));
+[['prof','tex/c10.jpg',.95,1],['sid','tex/siding.jpg',1.8,1.8],['pan','tex/panel.jpg',1.26,1.26],['til','tex/tile.jpg',2.2,2.2],['pk','tex/pk20.jpg',1.1,1.1]].forEach(([k,u,w,h])=>TL.load(u,t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;TX[k]=t;TS[k]=[w,h];if(glOk&&cab)build()}));
 function face(pts,uD,vD,pu,pv){const g=new T.BufferGeometry(),pos=[],uv=[],idx=[];
 pts.forEach(p=>{pos.push(p.x,p.y,p.z);uv.push(p.dot(uD)/pu,p.dot(vD)/pv)});
 for(let i=1;i<pts.length-1;i++)idx.push(0,i,i+1);
@@ -236,11 +247,11 @@ const rc=col.clone().multiplyScalar(.92);
 const rmat=(tx)=>own(new T.MeshStandardMaterial({color:rc,map:TX[tx],roughness:.5,metalness:.2,side:T.DoubleSide}));
 const th=Math.tan(20*Math.PI/180),hw=1.5;
 if(s.r==='flat'){
-const t=TX.prof.clone();t.needsUpdate=true;t.isClone=true;t.repeat.set((L+.3)/TS.prof[0],2.7/TS.prof[1]);
+const t=(TX.pk||TX.prof).clone();t.needsUpdate=true;t.isClone=true;const zk=TX.pk?TS.pk:TS.prof;t.repeat.set((L+.3)/zk[0],2.7/zk[1]);
 const top=own(new T.MeshStandardMaterial({color:rc,map:t,roughness:.5,metalness:.2}));
 const o=new T.Mesh(new T.BoxGeometry(L+.3,.08,2.7),[darkMat,darkMat,top,darkMat,darkMat,darkMat]);o.position.set(0,TOP+.04,0);o.castShadow=true;o.receiveShadow=true;cab.add(o);
 }else{
-const tx=(s.rm==='tile'||s.r==='hip')?'til':'prof',pu=TS[tx][0],pv=TS[tx][1];
+const tx=(s.rm==='tile'||s.r==='hip')?'til':(TX.pk?'pk':'prof'),pu=TS[tx][0],pv=TS[tx][1];
 const rm=rmat(tx);
 const h=hw*th,eY=TOP-(hw-1.2)*th,xe=L/2+(s.r==='hip'?.3:.2);
 const add=(pts,uD)=>{const nrm=new T.Vector3().crossVectors(new T.Vector3().subVectors(pts[1],pts[0]),new T.Vector3().subVectors(pts[2],pts[0])).normalize();
@@ -328,9 +339,24 @@ $('hp').textContent=(mp?'До '+mp+' шт., кожна +':'На цій довж�
 $('hl').textContent='Підлога '+fa(area())+' м², '+P.lino+' грн за м² з плінтусом і укладанням';
 $('dim').innerHTML='<b>'+s.L+' × 2,4 м</b>, '+fa(area())+' м²';
 $('tot').textContent=f(calcTotal());
+gallery();
 if(glOk)build();fit();}
+const IMG_OK=new Set(['roof-flat_ext-c10','roof-flat_ext-siding','roof-flat_ext-panel','roof-gable-prof_ext-c10','roof-gable-prof_ext-siding','roof-gable-prof_ext-panel']);
+function gallery(){
+const ek={prof:'c10',siding:'siding',panel:'panel'}[s.e];
+const rk=s.r==='flat'?'roof-flat':s.r==='gable'?'roof-gable-'+s.rm:'roof-hip';
+const it=[];
+if(IMG_OK.has(rk+'_ext-'+ek))it.push([rk+'_ext-'+ek,'Зовні: '+RF[s.r].toLowerCase()+' дах, '+EXT[s.e].toLowerCase()]);
+it.push([{osb:'int-osb',walls:'int-ldsp-pvc',full:'int-ldsp-white'}[s.fin],'Всередині: '+FIN[s.fin]]);
+if(s.bath)it.push(['int-bath','Санвузол']);
+if(s.p>0)it.push(['int-partition','Перегородка з дверима']);
+$('galr').innerHTML=it.map(a=>'<button data-img="img/'+a[0]+'.jpg"><img loading="lazy" src="img/'+a[0]+'.jpg" alt="'+a[1]+'"><small>'+a[1]+'</small></button>').join('');
+$('galh').textContent='Ілюстрації, колір на фото: коричневий RAL 8017. Ваш колір: '+COL[s.c][1]+'.';
+$('gal').hidden=false}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
 if(t.dataset.v)return;
+if(t.dataset.img){$('lbi').src=t.dataset.img;$('lb').hidden=false;return}
+if(t.id==='lbx'){$('lb').hidden=true;return}
 if(t.dataset.l)s.L=+t.dataset.l;
 if(t.dataset.f)s.fin=t.dataset.f;
 if(t.dataset.c)s.c=+t.dataset.c;
