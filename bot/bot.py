@@ -142,6 +142,14 @@ def edit_kb(o: dict) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def client_kb(oid: str) -> InlineKeyboardMarkup:
+    B = InlineKeyboardButton
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [B(text="🧾 Рахунок", callback_data=f"u:inv:{oid}"), B(text="📑 Договір", callback_data=f"u:ctr:{oid}"),
+         B(text="📄 КП", callback_data=f"u:kp:{oid}")],
+    ])
+
+
 def send_kb(kind: str, oid: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="📤 Надіслати клієнту", callback_data=f"s:{kind}:{oid}")],
@@ -228,9 +236,11 @@ async def got_config(m: Message, bot: Bot):
     LAST_QUOTE[m.from_user.id] = text
     await m.answer_document(
         BufferedInputFile(pdf, filename=fname),
-        caption=text + "\n\nКомерційна пропозиція у PDF. Ціна без доставки, остаточну вартість підтверджує менеджер.",
-        reply_markup=after_kb(),
+        caption=text + "\n\nКомерційна пропозиція у PDF. Ціна без доставки, остаточну вартість підтверджує менеджер.\n"
+                       "Рахунок і договір — кнопками нижче.",
+        reply_markup=client_kb(order["id"]),
     )
+    await m.answer("Залиште номер — менеджер зв'яжеться з вами.", reply_markup=after_kb())
     await bot.send_document(
         ADMIN_CHAT_ID, BufferedInputFile(pdf, filename=fname),
         caption=f"🆕 Заявка № {order['id']} від {who(m)}\n\n{text}\n\n"
@@ -274,6 +284,33 @@ async def on_doc(q: CallbackQuery, bot: Bot):
         await bot.send_message(q.message.chat.id, f"❌ Не вдалося надіслати клієнту (міг заблокувати бота): {html.escape(str(e))}")
         return
     await bot.send_message(q.message.chat.id, f"✅ {html.escape(caption)} — надіслано клієнту {html.escape(o.get('user', ''))}")
+
+
+DOC_NAMES = {"kp": "КП", "inv": "рахунок", "ctr": "договір"}
+
+
+@dp.callback_query(F.data.regexp(r"^u:(kp|inv|ctr):"))
+async def on_client_doc(q: CallbackQuery, bot: Bot):
+    """Клієнт сам бере КП, рахунок або договір по своїй заявці."""
+    _, kind, oid = q.data.split(":", 2)
+    o = ORDERS.get(oid)
+    if not o or o.get("user_id") != q.from_user.id:
+        await q.answer("Заявку не знайдено", show_alert=True)
+        return
+    await q.answer("Формую PDF…")
+    try:
+        pdf, fname, caption = await asyncio.to_thread(make_doc, kind, o)
+    except Exception:
+        logging.exception("client doc %s %s", kind, oid)
+        await bot.send_message(q.from_user.id, "Не вдалося сформувати документ, спробуйте пізніше.")
+        return
+    await bot.send_document(q.from_user.id, BufferedInputFile(pdf, filename=fname), caption=caption)
+    if not is_admin(q.from_user.id):
+        try:
+            await bot.send_message(ADMIN_CHAT_ID, f"🔔 {html.escape(o.get('user', ''))} (id {q.from_user.id}) завантажив "
+                                   f"{DOC_NAMES[kind]} за заявкою № {oid}", reply_markup=docs_kb(oid))
+        except Exception:
+            logging.exception("admin notify failed")
 
 
 @dp.message(Command("orders"))
