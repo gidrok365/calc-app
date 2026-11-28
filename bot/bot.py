@@ -189,7 +189,12 @@ def who(m: Message) -> str:
 
 
 @dp.message(CommandStart())
-async def start(m: Message):
+async def start(m: Message, bot: Bot):
+    if m.from_user.id != ADMIN_CHAT_ID:
+        try:
+            await bot.send_message(ADMIN_CHAT_ID, f"👀 Бота відкрив {who(m)} — заявки поки немає")
+        except Exception:
+            logging.exception("admin notify failed")
     await m.answer(
         "Привіт! Тут можна зібрати побутівку у 3D, вибрати розмір, вікна, колір і опції — "
         "і одразу побачити орієнтовну ціну.",
