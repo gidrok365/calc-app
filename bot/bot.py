@@ -19,11 +19,13 @@ from aiogram.types import (
     WebAppInfo,
 )
 
-from datetime import date, datetime
+from datetime import date
 
-from docs import build_contract, build_invoice
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+
+from docs import BUYER_FIELDS, buyer, build_contract, build_invoice, delivery_text, grand_total, lines, numbers
 from kp import build_kp
-
 from pricing import COL, EXT, FIN, RF, calc, clean, fmt
 
 
@@ -44,9 +46,6 @@ BOT_TOKEN = os.environ["BOT_TOKEN"]
 WEBAPP_URL = os.environ["WEBAPP_URL"]  # https://... на index.html
 ADMIN_CHAT_ID = int(os.environ["ADMIN_CHAT_ID"])  # куди слати заявки
 CONTACT_TEXT = os.environ.get("CONTACT_TEXT", "")  # необов'язково: телефон/контакти в КП
-PREPAY = int(os.environ.get("PREPAY", "50"))  # % передоплати в договорі
-TERM_DAYS = int(os.environ.get("TERM_DAYS", "14"))  # строк виготовлення, робочих днів
-WARRANTY_M = int(os.environ.get("WARRANTY_M", "12"))  # гарантія, місяців
 
 dp = Dispatcher()
 LAST_QUOTE: dict[int, str] = {}  # user_id -> текст останнього розрахунку
@@ -74,38 +73,73 @@ def save_order(o: dict) -> None:
     os.replace(tmp, ORDERS_FILE)
 
 
-def new_id() -> str:
-    base = datetime.now().strftime("%y%m%d-%H%M")
-    oid, n = base, 1
-    while oid in ORDERS:
+def new_order_no() -> tuple[str, int]:
+    """Номер заявки за день: 261124-1, 261124-2 ... (n іде в номери договору й рахунку)."""
+    day = date.today().strftime("%y%m%d")
+    n = 1 + sum(1 for k in ORDERS if k.startswith(day + "-"))
+    while f"{day}-{n}" in ORDERS:
         n += 1
-        oid = f"{base}-{n}"
-    return oid
-
-
-DOCS = {"kp": "📄 КП", "inv": "🧾 Рахунок", "ctr": "📑 Договір"}
+    return f"{day}-{n}", n
 
 
 def make_doc(kind: str, o: dict) -> tuple[bytes, str, str]:
     """-> (pdf, імʼя файлу, підпис)."""
-    cfg, total, client, oid = o["cfg"], o["total"], o["client"], o["id"]
-    when = date.fromisoformat(o["date"])
-    L = cfg["L"]
+    ctr_no, inv_no = numbers(o)
+    total = grand_total(o)
     if kind == "kp":
-        return build_kp(cfg, total, CONTACT_TEXT, client, "КП-" + oid), f"KP-{oid}_pobutivka_{L}m.pdf", f"Комерційна пропозиція КП-{oid}"
+        b = buyer(o)
+        client = {"name": b.get("name", ""), "phone": b.get("phone", ""),
+                  "city": b.get("delivery_addr", "") if b["delivery"] == "delivery" else ""}
+        pdf = build_kp(o["cfg"], lines(o)[0][2], CONTACT_TEXT, client, "КП-" + o["id"], delivery_text(o))
+        return pdf, f"KP-{o['id']}_pobutivka_{o['cfg']['L']}m.pdf", f"Комерційна пропозиція КП-{o['id']}"
     if kind == "inv":
-        return (build_invoice(cfg, total, client, oid, when, kp_no="КП-" + oid),
-                f"Rahunok-{oid}.pdf", f"Рахунок на оплату № {oid} від {when:%d.%m.%Y} — {fmt(total)} грн")
-    return (build_contract(cfg, total, client, oid, when, PREPAY, TERM_DAYS, WARRANTY_M),
-            f"Dogovir-{oid}.pdf", f"Договір № {oid} від {when:%d.%m.%Y} — {fmt(total)} грн")
+        return build_invoice(o), f"Rahunok-{inv_no}.pdf", f"Рахунок-фактура № {inv_no} — {fmt(total)} грн"
+    safe = ctr_no.replace("/", "-")
+    return build_contract(o), f"Dogovir-{safe}.pdf", f"Договір № {ctr_no} — {fmt(total)} грн"
+
+
+# ---------- картка заявки і введення даних покупця ----------
+
+class EditBuyer(StatesGroup):
+    value = State()
+
+
+def card_text(o: dict) -> str:
+    b = buyer(o)
+    ctr_no, inv_no = numbers(o)
+    h = html.escape
+    rows = [f"📋 <b>Заявка № {o['id']}</b> · договір №{ctr_no} · рахунок №{inv_no}",
+            f"Побутівка {o['cfg']['L']},0 × 2,4 м"]
+    for k, (label, _) in BUYER_FIELDS.items():
+        if k in ("delivery_addr", "delivery_price") and b["delivery"] != "delivery":
+            continue
+        if b.get(k):
+            rows.append(f"{label}: {h(str(b[k]))}")
+    rows.append(f"Доставка: {h(delivery_text(o))}")
+    if b.get("budget"):
+        rows.append("Бюджетна установа: так")
+    rows.append(f"<b>Сума: {fmt(grand_total(o))} грн</b>")
+    return "\n".join(rows)
 
 
 def docs_kb(oid: str) -> InlineKeyboardMarkup:
+    B = InlineKeyboardButton
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=DOCS["inv"], callback_data=f"d:inv:{oid}"),
-         InlineKeyboardButton(text=DOCS["ctr"], callback_data=f"d:ctr:{oid}"),
-         InlineKeyboardButton(text=DOCS["kp"], callback_data=f"d:kp:{oid}")],
+        [B(text="🧾 Рахунок", callback_data=f"d:inv:{oid}"), B(text="📑 Договір", callback_data=f"d:ctr:{oid}"),
+         B(text="📄 КП", callback_data=f"d:kp:{oid}")],
+        [B(text="✏️ Дані покупця / доставка", callback_data=f"m:{oid}")],
     ])
+
+
+def edit_kb(o: dict) -> InlineKeyboardMarkup:
+    B, oid, b = InlineKeyboardButton, o["id"], buyer(o)
+    keys = [k for k in BUYER_FIELDS if b["delivery"] == "delivery" or k not in ("delivery_addr", "delivery_price")]
+    btns = [B(text=("✅ " if b.get(k) else "▫️ ") + BUYER_FIELDS[k][0], callback_data=f"f:{k}:{oid}") for k in keys]
+    rows = [btns[i:i + 2] for i in range(0, len(btns), 2)]
+    rows.append([B(text="🚚 Доставка" if b["delivery"] == "delivery" else "🏠 Самовивіз", callback_data=f"t:delivery:{oid}"),
+                 B(text="🏛 Бюджетна: " + ("так" if b.get("budget") else "ні"), callback_data=f"t:budget:{oid}")])
+    rows.append([B(text="✔️ Готово", callback_data=f"c:{oid}")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def send_kb(kind: str, oid: str) -> InlineKeyboardMarkup:
@@ -175,8 +209,10 @@ async def got_config(m: Message, bot: Bot):
         cfg = clean(raw)
         total = calc(cfg)
         client = {k: str(raw.get(k, ""))[:80].strip() if isinstance(raw, dict) else "" for k in ("name", "phone", "city")}
-        order = {"id": new_id(), "date": date.today().isoformat(), "cfg": cfg, "total": total, "client": client,
-                 "user_id": m.from_user.id, "user": m.from_user.full_name, "username": m.from_user.username or ""}
+        oid, n = new_order_no()
+        order = {"id": oid, "n": n, "date": date.today().isoformat(), "cfg": cfg, "total": total, "client": client,
+                 "buyer": {}, "user_id": m.from_user.id, "user": m.from_user.full_name,
+                 "username": m.from_user.username or ""}
         pdf, fname, _ = await asyncio.to_thread(make_doc, "kp", order)
         save_order(order)
     except Exception:
@@ -192,7 +228,8 @@ async def got_config(m: Message, bot: Bot):
     )
     await bot.send_document(
         ADMIN_CHAT_ID, BufferedInputFile(pdf, filename=fname),
-        caption=f"🆕 Заявка № {order['id']} від {who(m)}\n\n{text}\n\nЗгенерувати документ:",
+        caption=f"🆕 Заявка № {order['id']} від {who(m)}\n\n{text}\n\n"
+                "Доставка за замовчуванням — самовивіз. Дані покупця для рахунку й договору: «✏️ Дані покупця».",
         reply_markup=docs_kb(order["id"]),
     )
 
@@ -222,6 +259,9 @@ async def on_doc(q: CallbackQuery, bot: Bot):
         await bot.send_document(q.message.chat.id, BufferedInputFile(pdf, filename=fname),
                                 caption=caption, reply_markup=send_kb(kind, oid))
         return
+    if not o.get("user_id"):
+        await bot.send_message(q.message.chat.id, "У цієї заявки немає чату клієнта — перешліть PDF вручну.")
+        return
     try:
         await bot.send_document(o["user_id"], BufferedInputFile(pdf, filename=fname), caption=caption)
     except Exception as e:
@@ -239,10 +279,103 @@ async def orders_cmd(m: Message):
     if not last:
         await m.answer("Заявок поки немає.")
         return
-    for o in last:
-        cl = " · ".join(html.escape(x) for x in (o["client"].get("name"), o["client"].get("phone")) if x) or html.escape(o.get("user", ""))
-        await m.answer(f"<b>№ {o['id']}</b> · {cl}\nПобутівка {o['cfg']['L']},0 × 2,4 м · {fmt(o['total'])} грн",
-                       reply_markup=docs_kb(o["id"]))
+    for o in reversed(last):
+        await m.answer(card_text(o), reply_markup=docs_kb(o["id"]))
+
+
+# ---------- редагування даних покупця ----------
+
+def _admin_order(q: CallbackQuery) -> dict | None:
+    if not q.message or not is_admin(q.message.chat.id):
+        return None
+    return ORDERS.get(q.data.rsplit(":", 1)[-1])
+
+
+@dp.callback_query(F.data.regexp(r"^[mc]:"))
+async def on_menu(q: CallbackQuery, state: FSMContext):
+    o = _admin_order(q)
+    if not o:
+        await q.answer("Заявку не знайдено", show_alert=True)
+        return
+    await state.clear()
+    await q.answer()
+    if q.data.startswith("m:"):
+        await q.message.answer(card_text(o) + "\n\nОберіть, що заповнити:", reply_markup=edit_kb(o))
+    else:
+        await q.message.answer(card_text(o) + "\n\nЗгенерувати документ:", reply_markup=docs_kb(o["id"]))
+
+
+@dp.callback_query(F.data.regexp(r"^t:(delivery|budget):"))
+async def on_toggle(q: CallbackQuery):
+    o = _admin_order(q)
+    if not o:
+        await q.answer("Заявку не знайдено", show_alert=True)
+        return
+    b = o.setdefault("buyer", {})
+    if q.data.split(":")[1] == "delivery":
+        b["delivery"] = "pickup" if buyer(o)["delivery"] == "delivery" else "delivery"
+    else:
+        b["budget"] = not buyer(o).get("budget")
+    save_order(o)
+    await q.answer()
+    await q.message.edit_text(card_text(o) + "\n\nОберіть, що заповнити:", reply_markup=edit_kb(o))
+
+
+@dp.callback_query(F.data.regexp(r"^f:\w+:"))
+async def on_field(q: CallbackQuery, state: FSMContext):
+    o = _admin_order(q)
+    _, key, oid = q.data.split(":", 2)
+    if not o or key not in BUYER_FIELDS:
+        await q.answer("Заявку не знайдено", show_alert=True)
+        return
+    label, hint = BUYER_FIELDS[key]
+    cur = buyer(o).get(key)
+    await state.set_state(EditBuyer.value)
+    await state.update_data(oid=oid, key=key)
+    await q.answer()
+    await q.message.answer(
+        f"Введіть <b>{label}</b>" + (f" ({html.escape(hint)})" if hint else "") + ".\n"
+        + (f"Зараз: <code>{html.escape(str(cur))}</code>\n" if cur else "")
+        + "«-» — очистити, /cancel — скасувати.")
+
+
+@dp.message(Command("cancel"))
+async def cancel(m: Message, state: FSMContext):
+    await state.clear()
+    await m.answer("Скасовано.")
+
+
+@dp.message(EditBuyer.value, F.text)
+async def on_value(m: Message, state: FSMContext):
+    data = await state.get_data()
+    o = ORDERS.get(data.get("oid"))
+    key = data.get("key")
+    if not o or not is_admin(m.chat.id):
+        await state.clear()
+        return
+    val = m.text.strip()[:400]
+    if val == "-":
+        val = ""
+    elif key in ("price", "delivery_price"):
+        digits = val.replace(" ", "").replace(",00", "").replace(".00", "")
+        if not digits.isdigit():
+            await m.answer("Потрібне число в гривнях, напр. 15000. Спробуйте ще раз або /cancel.")
+            return
+        val = int(digits)
+    elif key == "date":
+        try:
+            d, mo, y = (int(x) for x in val.replace("/", ".").replace("-", ".").split("."))
+            date(y if y > 100 else 2000 + y, mo, d)
+        except ValueError:
+            await m.answer("Дата у форматі ДД.ММ.РРРР, напр. 24.11.2026. Спробуйте ще раз або /cancel.")
+            return
+    b = o.setdefault("buyer", {})
+    b[key] = val
+    if key in ("delivery_addr", "delivery_price") and val:
+        b["delivery"] = "delivery"
+    save_order(o)
+    await state.clear()
+    await m.answer("Збережено.\n\n" + card_text(o) + "\n\nОберіть, що заповнити:", reply_markup=edit_kb(o))
 
 
 @dp.message(F.contact)

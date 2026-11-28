@@ -11,6 +11,8 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from xml.sax.saxutils import escape
+
 from docs import fop, header
 from pricing import COL, fmt, specs, slots
 
@@ -132,7 +134,8 @@ class Drawing(Flowable):
                  colors.HexColor("#8DB6CB"), colors.HexColor("#ECEFF1"))
 
 
-def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = None, no: str = "") -> bytes:
+def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = None, no: str = "",
+             delivery: str = "самовивіз") -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=12 * mm, bottomMargin=10 * mm,
                             title="Комерційна пропозиція", author=fop()["name"])
@@ -178,7 +181,8 @@ def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = Non
         ("TOPPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
     ]))
     flow += [price, Spacer(1, 4 * mm),
-             Paragraph("Ціна без доставки, остаточну вартість підтверджує менеджер.", note)]
+             Paragraph(f"Доставка: {escape(delivery)}. " + ("Ціна без доставки, остаточну" if delivery == "самовивіз"
+                       else "Остаточну") + " вартість підтверджує менеджер.", note)]
     if contact:
         flow += [Spacer(1, 3 * mm), Paragraph(contact, note)]
     doc.build(flow)
