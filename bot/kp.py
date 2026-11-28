@@ -11,6 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from docs import fop, header
 from pricing import COL, fmt, specs, slots
 
 _FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
@@ -134,7 +135,7 @@ class Drawing(Flowable):
 def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = None, no: str = "") -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=12 * mm, bottomMargin=10 * mm,
-                            title="Комерційна пропозиція", author="gidrok.com.ua")
+                            title="Комерційна пропозиція", author=fop()["name"])
     st = lambda **k: ParagraphStyle("x", fontName=k.pop("fontName", "DV"), **k)
     h1 = st(fontName="DV-B", fontSize=22, leading=26, textColor=INK)
     meta = st(fontSize=9.5, leading=13, textColor=MUTED)
@@ -146,17 +147,16 @@ def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = Non
     L = cfg["L"]
     client = client or {}
     who_line = " · ".join(x for x in (client.get("name"), client.get("phone"), client.get("city") and "доставка: " + client["city"]) if x)
-    flow = [
-        Paragraph("gidrok.com.ua", st(fontName="DV-B", fontSize=9, leading=12, textColor=ACCENT)),
+    flow = header() + [
         Paragraph("Комерційна пропозиція", h1),
         Paragraph(f"{no + ' · ' if no else ''}Побутівка {L},0 × 2,4 м · {date.today():%d.%m.%Y}", meta),
     ]
     if who_line:
         flow.append(Paragraph(who_line, meta))
     flow += [
-        Spacer(1, 8 * mm),
-        Drawing(cfg, 174 * mm, 56 * mm),
-        Spacer(1, 6 * mm),
+        Spacer(1, 5 * mm),
+        Drawing(cfg, 174 * mm, 44 * mm),
+        Spacer(1, 4 * mm),
         Paragraph("Комплектація", h2),
     ]
     data = [[Paragraph(n, cellb), Paragraph(d, cell)] for n, d in specs(cfg)]
@@ -167,7 +167,7 @@ def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = Non
         ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
     ]))
-    flow += [t, Spacer(1, 8 * mm)]
+    flow += [t, Spacer(1, 6 * mm)]
 
     price = Table([[Paragraph("Вартість", st(fontName="DV-B", fontSize=12, leading=16, textColor=colors.white)),
                     Paragraph(f"{fmt(total)} грн", st(fontName="DV-B", fontSize=20, leading=24, textColor=colors.white, alignment=2))]],
