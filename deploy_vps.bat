@@ -18,9 +18,18 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if exist bot\.env (
+set ENVF=
+if exist "bot\.env" set "ENVF=%CD%\bot\.env"
+if not defined ENVF (
+  echo Ishchu nastroyki bota na kompyutere, podozhdite...
+  for /f "delims=" %%F in ('where /r "%USERPROFILE%" .env 2^>nul ^| findstr /i "\\bot\\.env"') do if not defined ENVF set "ENVF=%%F"
+)
+if defined ENVF (
+  echo Nashel: %ENVF%
   echo Kopiruyu nastroyki bota ^(token, chat id^) na server...
-  scp -o StrictHostKeyChecking=accept-new bot\.env %HOST%:/tmp/bot.env
+  scp -o StrictHostKeyChecking=accept-new "%ENVF%" %HOST%:/tmp/bot.env
+) else (
+  echo Nastroyki ne naydeny - server sam sprosit BOT_TOKEN i chat id.
 )
 
 echo.
