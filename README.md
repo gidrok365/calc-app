@@ -1,12 +1,13 @@
 # Калькулятор побутівок: Telegram Mini App для @calcgidrok_bot
 
 ## Что вставить
-1. Файл `webapp/index.html` перетащить на https://app.netlify.com/drop (или в Cloudflare Pages / GitHub Pages). Получите ссылку вида https://xxxx.netlify.app/ — это `WEBAPP_URL`.
-2. Открыть `bot/.env` и заполнить три строки:
-   - `BOT_TOKEN` — токен @calcgidrok_bot из @BotFather (токен не передавайте никому и не отправляйте в чаты);
-   - `WEBAPP_URL` — ссылка из шага 1;
+Калькулятор уже опубликован: https://gidrok365.github.io/calc-app/ (GitHub Pages, ветка main, корень). Править его нужно в `index.html` в корне; `webapp/index.html` — копия, держите их одинаковыми.
+
+1. В `bot/` скопировать `.env.example` в `.env` и заполнить:
+   - `BOT_TOKEN` — токен @calcgidrok_bot из @BotFather (никому не передавать, в git не коммитить);
    - `ADMIN_CHAT_ID` — ваш chat id (узнать у @userinfobot).
-3. Запуск:
+   `WEBAPP_URL` уже указан.
+2. Запуск:
    ```
    cd bot
    pip install -r requirements.txt
