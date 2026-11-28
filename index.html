@@ -36,7 +36,8 @@ h2{font:600 16px/1.3 var(--body);margin:0 0 10px}
 .opt[aria-pressed="true"]{border-color:var(--ac);background:var(--acs);font-weight:800}
 .opt small{display:block;color:var(--mute);font-weight:400;font-size:12px}
 #gR .opt{min-width:0;font-size:13px;padding-inline:4px;overflow-wrap:anywhere}
-.fin{display:block;width:100%;text-align:left;margin-bottom:8px}
+.fin{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-bottom:8px}
+.swi{width:44px;height:44px;border-radius:8px;flex:none;background-size:cover;background-position:center;background-blend-mode:multiply;border:1px solid var(--line)}
 button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 .st{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .st>div,.st>span{min-width:0}
@@ -102,7 +103,7 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5
 <h2 style="margin:0">Вікна 90×100</h2><span class="hint">У базі 2 вікна, кожне наступне +<span id="wp"></span></span></span>
 <div class="btns"><button class="sq" data-k="w" data-d="-1" aria-label="Менше вікон">−</button><b id="vw"></b><button class="sq" data-k="w" data-d="1" aria-label="Більше вікон">+</button></div></div></div>
 
-<div class="card"><div class="st"><div><h2 style="margin:0">Санвузол 1,5 м</h2><span class="hint" id="hb"></span></div>
+<div class="card"><div class="st"><span class="swi" style="background-image:url(tex/pvc.jpg)"></span><div style="flex:1"><h2 style="margin:0">Санвузол 1,5 м</h2><span class="hint" id="hb"></span></div>
 <button class="sw" id="swb" aria-pressed="false" aria-label="Санвузол"></button></div></div>
 
 <div class="card"><div class="st"><span><h2 style="margin:0">Перегородки з дверима</h2><span class="hint" id="hp"></span></span>
@@ -110,7 +111,7 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5
 
 <div class="card"><h2>Внутрішнє оздоблення</h2><div id="gF"></div></div>
 
-<div class="card"><div class="st"><div><h2 style="margin:0">Лінолеум</h2><span class="hint" id="hl"></span></div>
+<div class="card"><div class="st"><span class="swi" style="background-image:url(tex/lino.jpg)"></span><div style="flex:1"><h2 style="margin:0">Лінолеум</h2><span class="hint" id="hl"></span></div>
 <button class="sw" id="sw" aria-pressed="false" aria-label="Лінолеум на підлогу"></button></div></div>
 </main>
 </div>
@@ -203,6 +204,10 @@ pan:mkTex(8,64,(g,w,h)=>{g.fillStyle='#efefef';g.fillRect(0,0,w,h);g.fillStyle='
 til:mkTex(64,64,(g,w,h)=>{g.fillStyle=grad(g,0,0,0,h,[[0,'#fbfbfb'],[.55,'#e4e4e4'],[.8,'#b6b6b6'],[1,'#7e7e7e']]);g.fillRect(0,0,w,h);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(0,0,3,h);g.fillStyle='rgba(255,255,255,.5)';g.fillRect(3,0,2,h)})
 };
 const WT={prof:'prof',siding:'sid',panel:'pan'};
+/* реальний розмір одного повтору текстури, м */
+const TS={prof:[.115,1],sid:[1,.3],pan:[1,.21],til:[.35,.35]};
+const TL=new T.TextureLoader();
+[['prof','tex/c10.jpg',.95,1],['sid','tex/siding.jpg',1.8,1.8],['pan','tex/panel.jpg',1.26,1.26],['til','tex/tile.jpg',2.2,2.2]].forEach(([k,u,w,h])=>TL.load(u,t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;TX[k]=t;TS[k]=[w,h];if(glOk&&cab)build()}));
 function face(pts,uD,vD,pu,pv){const g=new T.BufferGeometry(),pos=[],uv=[],idx=[];
 pts.forEach(p=>{pos.push(p.x,p.y,p.z);uv.push(p.dot(uD)/pu,p.dot(vD)/pv)});
 for(let i=1;i<pts.length-1;i++)idx.push(0,i,i+1);
@@ -215,7 +220,7 @@ disposeCab();cab=new T.Group();
 const L=s.L,col=new T.Color(COL[s.c][0]),Y0=.15,WH=2.4,TOP=Y0+WH;
 const own=m=>{m.userData.own=true;return m};
 function wallMat(len,hgt){const t=TX[WT[s.e]].clone();t.needsUpdate=true;t.isClone=true;
-if(s.e==='prof')t.repeat.set(len/.115,1);else t.repeat.set(1,hgt/(s.e==='siding'?.3:.21));
+const z=TS[WT[s.e]];t.repeat.set(len/z[0],hgt/z[1]);
 return own(new T.MeshStandardMaterial({color:col,map:t,roughness:.55,metalness:.15}))}
 function box(w,h,d,m,x,y,z,cast=true){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;cab.add(o);return o}
 box(L+1.8,.05,3.9,padMat,0,.025,0,false);
@@ -231,11 +236,11 @@ const rc=col.clone().multiplyScalar(.92);
 const rmat=(tx)=>own(new T.MeshStandardMaterial({color:rc,map:TX[tx],roughness:.5,metalness:.2,side:T.DoubleSide}));
 const th=Math.tan(20*Math.PI/180),hw=1.5;
 if(s.r==='flat'){
-const t=TX.prof.clone();t.needsUpdate=true;t.isClone=true;t.repeat.set((L+.3)/.115,1);
+const t=TX.prof.clone();t.needsUpdate=true;t.isClone=true;t.repeat.set((L+.3)/TS.prof[0],2.7/TS.prof[1]);
 const top=own(new T.MeshStandardMaterial({color:rc,map:t,roughness:.5,metalness:.2}));
 const o=new T.Mesh(new T.BoxGeometry(L+.3,.08,2.7),[darkMat,darkMat,top,darkMat,darkMat,darkMat]);o.position.set(0,TOP+.04,0);o.castShadow=true;o.receiveShadow=true;cab.add(o);
 }else{
-const tx=(s.rm==='tile'||s.r==='hip')?'til':'prof',pu=tx==='til'?.35:.115,pv=tx==='til'?.35:1;
+const tx=(s.rm==='tile'||s.r==='hip')?'til':'prof',pu=TS[tx][0],pv=TS[tx][1];
 const rm=rmat(tx);
 const h=hw*th,eY=TOP-(hw-1.2)*th,xe=L/2+(s.r==='hip'?.3:.2);
 const add=(pts,uD)=>{const nrm=new T.Vector3().crossVectors(new T.Vector3().subVectors(pts[1],pts[0]),new T.Vector3().subVectors(pts[2],pts[0])).normalize();
@@ -246,7 +251,7 @@ if(s.r==='gable'){
 add([V(-xe,eY,hw),V(xe,eY,hw),V(xe,rY,0),V(-xe,rY,0)],V(1,0,0));
 add([V(-xe,eY,-hw),V(-xe,rY,0),V(xe,rY,0),V(xe,eY,-hw)],V(1,0,0));
 [1,-1].forEach(sg=>{const x=sg*L/2,gm=wallMat(2.4,1);const pts=[V(x,TOP,-1.2),V(x,TOP,1.2),V(x,TOP+1.2*th,0)];
-const g=face(pts,V(0,0,1),V(0,1,0),s.e==='prof'?.115:1,s.e==='siding'?.3:(s.e==='panel'?.21:1));gm.map.repeat.set(1,1);const m=new T.Mesh(g,gm);m.castShadow=true;cab.add(m)});
+const z=TS[WT[s.e]];const g=face(pts,V(0,0,1),V(0,1,0),z[0],z[1]);gm.map.repeat.set(1,1);const m=new T.Mesh(g,gm);m.castShadow=true;cab.add(m)});
 box(L+.44,.07,.14,darkMat,0,rY+.02,0);
 box(L+.44,.06,.04,darkMat,0,eY-.02,hw);box(L+.44,.06,.04,darkMat,0,eY-.02,-hw);
 }else{
@@ -310,8 +315,9 @@ $('gL').innerHTML=[4,5,6].map(l=>'<button class="opt" data-l="'+l+'" aria-presse
 $('gR').innerHTML=['flat','gable','hip'].map(k=>'<button class="opt" data-r="'+k+'" aria-pressed="'+(s.r===k)+'">'+RF[k]+'<small>'+(k==='flat'?'У базі':k==='gable'?'від +'+f(P.roof.gable.prof[L]):'+'+f(P.roof.hip[L]))+'</small></button>').join('');
 $('gRM').innerHTML=s.r==='gable'?[['prof','Профнастил ПК-20',P.roof.gable.prof[L]],['tile','Металочерепиця',P.roof.gable.tile[L]]].map(a=>'<button class="opt" data-rm="'+a[0]+'" aria-pressed="'+(s.rm===a[0])+'">'+a[1]+'<small>+'+f(a[2])+'</small></button>').join(''):'';
 $('hr').textContent=s.r==='flat'?'Односхилий дах з профнастилом ПК-20, як у базовій комплектації.':s.r==='gable'?'Ферми з труби 40×20 з горизонтальною затяжкою, тому стеля всередині рівна. У ціну входять ферми, обрешітка, покриття та планки.':'Чотирисхилий дах тільки з металочерепицею. Ферми з горизонтальною затяжкою, стеля всередині рівна.';
-$('gE').innerHTML=Object.keys(EXT).map(k=>'<button class="opt fin" data-e="'+k+'" aria-pressed="'+(s.e===k)+'">'+EXT[k]+'<small>'+(k==='prof'?'Входить у базу':'+'+f(P.ext[k][L]))+'</small></button>').join('');
-$('gF').innerHTML=Object.keys(FIN).map(k=>'<button class="opt fin" data-f="'+k+'" aria-pressed="'+(s.fin===k)+'">'+FIN[k]+'<small>'+(k==='osb'?'Входить у базу':'+'+f(P.fin[k][L]))+'</small></button>').join('');
+const EI={prof:'c10',siding:'siding',panel:'panel'},FI={osb:'osb',walls:'ldsp',full:'ldsp'};
+$('gE').innerHTML=Object.keys(EXT).map(k=>'<button class="opt fin" data-e="'+k+'" aria-pressed="'+(s.e===k)+'"><span class="swi" style="background-image:url(tex/'+EI[k]+'.jpg);background-color:'+COL[s.c][0]+'"></span><span>'+EXT[k]+'<small>'+(k==='prof'?'Входить у базу':'+'+f(P.ext[k][L]))+'</small></span></button>').join('');
+$('gF').innerHTML=Object.keys(FIN).map(k=>'<button class="opt fin" data-f="'+k+'" aria-pressed="'+(s.fin===k)+'"><span class="swi" style="background-image:url(tex/'+FI[k]+'.jpg)"></span><span>'+FIN[k]+'<small>'+(k==='osb'?'Входить у базу':'+'+f(P.fin[k][L]))+'</small></span></button>').join('');
 $('gC').innerHTML=COL.map((c,i)=>'<button class="chip" data-c="'+i+'" style="background:'+c[0]+'" aria-pressed="'+(s.c===i)+'" aria-label="'+c[1]+'"></button>').join('');
 $('cn').textContent=COL[s.c][1];
 $('wp').textContent=f(P.win);
