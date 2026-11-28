@@ -27,7 +27,7 @@ from aiogram.fsm.state import State, StatesGroup
 
 from docs import BUYER_FIELDS, buyer, build_contract, build_invoice, delivery_text, grand_total, lines, numbers
 from kp import build_kp
-from pricing import COL, EXT, FIN, RF, calc, clean, fmt
+from pricing import COL, EXT, FIN, RF, calc, clean, col_name, fmt
 
 
 def _load_env(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")):
@@ -179,7 +179,7 @@ def describe(c: dict, total: int, client: dict) -> str:
     lines = [
         f"<b>Побутівка {c['L']},0 × 2,4 м</b>",
         f"Дах: {RF[c['r']].lower()}" + (", металочерепиця" if c["r"] == "hip" or (c["r"] == "gable" and c["rm"] == "tile") else ""),
-        f"Обшивка: {html.escape(EXT[c['e']])} · Колір: {COL[c['c']][1]}",
+        f"Обшивка: {html.escape(EXT[c['e']])} · Колір: {col_name(c)}",
         f"Всередині: {html.escape(FIN[c['fin']])}",
         f"Вікна: {c['w']}" + (" · " + ", ".join(extra) if extra else ""),
         f"<b>Вартість: {fmt(total)} грн</b>",

@@ -14,7 +14,7 @@ from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, T
 from xml.sax.saxutils import escape
 
 from docs import fop, header
-from pricing import COL, fmt, specs, slots
+from pricing import COL, col_hex, fmt, specs, slots
 
 _FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 pdfmetrics.registerFont(TTFont("DV", os.path.join(_FONTS, "DejaVuSans.ttf")))
@@ -69,7 +69,7 @@ class Drawing(Flowable):
             else:
                 cv.drawPath(p, fill=1, stroke=0)
 
-        base = COL[c["c"]][0]
+        base = col_hex(c)
         # ціла схема в координатах: x вздовж довжини, y висота, z глибина (0 = фасад)
         # права торцева стіна
         poly([P(L, 0, 0), P(L, 0, W), P(L, TOP, W), P(L, TOP, 0)], _shade(base, 0.7))
