@@ -36,8 +36,9 @@ h2{margin:0;font-size:15px;font-weight:700}
 .opt.on .tr i{left:21px}
 .price{font-size:40px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
 .price span{font-size:18px;font-weight:700}
-.line{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid #ECE9E2;font-size:14px}
-.line b{white-space:nowrap}
+.line{padding:10px 0;border-bottom:1px solid #ECE9E2;font-size:14px;line-height:1.45}
+.line b{display:block;font-size:14px}
+.line span{color:#3C4046}
 .note{font-size:12px;line-height:1.5;color:#5A5F66;margin:0}
 #fallback{display:none;min-height:52px;border:0;border-radius:12px;background:#C2410C;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
 </style>
@@ -76,7 +77,7 @@ h2{margin:0;font-size:15px;font-weight:700}
       <div class="price"><span id="total"></span> <span>грн</span></div>
       <div class="sub" id="perm2"></div>
     </div>
-    <div id="rows"></div>
+    <div><h2 style="margin-bottom:4px">Комплектація</h2><div id="rows"></div></div>
     <button id="fallback" type="button">Відкрийте калькулятор у Telegram</button>
     <p class="note">Ціна орієнтовна й залежить від замірів та комплектації. Точний розрахунок надамо після уточнення деталей.</p>
   </div>
@@ -122,6 +123,20 @@ h2{margin:0;font-size:15px;font-weight:700}
     return { rows: rows, total: total };
   }
   // PRICING-END
+  // SPECS: опис комплектації для клієнта (без сум). Тримати синхронно з specs() у bot/pricing.py
+  function specs(c, bath) {
+    var r = [
+      ['Каркас', "Сталева профільна труба (60×30, 40×40, 40×20, 20×20 мм), стійки з кроком 750 мм, підлога на дерев'яних лагах"],
+      ['Зовнішня обшивка', 'Профнастил, колір: ' + COLORS[c.color].n],
+      ['Покрівля', 'Профнастил'],
+      ['Внутрішня обшивка', 'Плити OSB']
+    ];
+    if (c.ins) r.push(['Утеплення', 'Мінеральна вата, пароізоляційна плівка']);
+    r.push(['Двері та вікна', 'Вхідні двері' + (c.win ? ', вікон: ' + c.win : '')]);
+    if (c.elec) r.push(['Електрика', 'Електропроводка']);
+    if (bath) r.push(['Санвузол', 'Окрема секція 1,5 м: перегородка, двері МДФ, стіни ПВХ-панелі по OSB']);
+    return r;
+  }
   window.__quote = quote;
 
   function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
@@ -195,8 +210,8 @@ h2{margin:0;font-size:15px;font-weight:700}
     }));
     $('colorName').textContent = COLORS[s.color].n;
     var defs = [
-      ['ins', 'Утеплення', 'Мінеральна вата 50 мм і пароізоляція', false],
-      ['elec', 'Електрика', 'Проводка, розетки, світильник, щиток', false],
+      ['ins', 'Утеплення', 'Мінеральна вата і пароізоляційна плівка', false],
+      ['elec', 'Електрика', 'Електропроводка', false],
       ['bath', 'Санвузол', s.len >= 4 ? 'Окрема секція 1,5 м, двері МДФ, ПВХ-панелі' : 'Доступно від 4 м довжини', s.len < 4]
     ];
     fill('opts', defs.map(function (d) {
@@ -216,7 +231,7 @@ h2{margin:0;font-size:15px;font-weight:700}
     var q = quote(s.len, s.win, s.ins, s.elec, s.bath && s.len >= 4);
     $('total').textContent = fmt(q.total);
     $('perm2').textContent = fmt(q.total / (s.len * 2.4)) + ' грн за м²';
-    $('rows').innerHTML = q.rows.map(function (r) { return '<div class="line"><span>' + r[0] + '</span><b>' + fmt(r[1]) + ' грн</b></div>'; }).join('');
+    $('rows').innerHTML = specs(s, s.bath && s.len >= 4).map(function (r) { return '<div class="line"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>'; }).join('');
     if (inTg) { tg.MainButton.setText('Надіслати заявку · ' + fmt(q.total) + ' грн'); }
   }
 
