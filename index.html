@@ -341,7 +341,7 @@ $('dim').innerHTML='<b>'+s.L+' × 2,4 м</b>, '+fa(area())+' м²';
 $('tot').textContent=f(calcTotal());
 gallery();
 if(glOk)build();fit();}
-const IMG_OK=new Set(['roof-flat_ext-c10','roof-flat_ext-siding','roof-flat_ext-panel','roof-gable-prof_ext-c10','roof-gable-prof_ext-siding','roof-gable-prof_ext-panel']);
+const IMG_OK=new Set(['roof-flat_ext-c10','roof-flat_ext-siding','roof-flat_ext-panel','roof-gable-prof_ext-c10','roof-gable-prof_ext-siding','roof-gable-prof_ext-panel','roof-gable-tile_ext-c10','roof-gable-tile_ext-siding','roof-gable-tile_ext-panel','roof-hip_ext-c10','roof-hip_ext-siding','roof-hip_ext-panel']);
 function gallery(){
 const ek={prof:'c10',siding:'siding',panel:'panel'}[s.e];
 const rk=s.r==='flat'?'roof-flat':s.r==='gable'?'roof-gable-'+s.rm:'roof-hip';
