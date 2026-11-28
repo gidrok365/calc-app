@@ -17,7 +17,9 @@ from aiogram.types import (
 )
 
 from kp import build_kp
-from pricing import COLORS, fmt, quote
+from datetime import datetime
+
+from pricing import COL, EXT, FIN, RF, calc, clean, fmt
 
 
 def _load_env(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")):
@@ -59,14 +61,20 @@ def after_kb() -> ReplyKeyboardMarkup:
     )
 
 
-def describe(cfg: dict, total: int) -> str:
-    opts = [n for n, on in (("утеплення", cfg["ins"]), ("електрика", cfg["elec"]), ("санвузол", cfg["bath"])) if on]
-    return (
-        f"<b>Побутівка {cfg['len']},0 × 2,4 × 2,5 м</b>\n"
-        f"Вікна: {cfg['win']} · Колір: {COLORS[cfg['color']]}\n"
-        f"Опції: {', '.join(opts) if opts else 'без опцій'}\n"
-        f"<b>Вартість: {fmt(total)} грн</b>"
-    )
+def describe(c: dict, total: int, client: dict) -> str:
+    extra = [n for n, on in (("санвузол", c["bath"]), (f"перегородок: {c['p']}", c["p"]), ("лінолеум", c["lino"])) if on]
+    lines = [
+        f"<b>Побутівка {c['L']},0 × 2,4 м</b>",
+        f"Дах: {RF[c['r']].lower()}" + (", металочерепиця" if c["r"] == "hip" or (c["r"] == "gable" and c["rm"] == "tile") else ""),
+        f"Обшивка: {html.escape(EXT[c['e']])} · Колір: {COL[c['c']][1]}",
+        f"Всередині: {html.escape(FIN[c['fin']])}",
+        f"Вікна: {c['w']}" + (" · " + ", ".join(extra) if extra else ""),
+        f"<b>Вартість: {fmt(total)} грн</b>",
+    ]
+    cl = " · ".join(html.escape(x) for x in (client["name"], client["phone"], client["city"]) if x)
+    if cl:
+        lines.insert(1, cl)
+    return "\n".join(lines)
 
 
 def who(m: Message) -> str:
@@ -94,18 +102,21 @@ async def help_(m: Message):
 async def got_config(m: Message, bot: Bot):
     try:
         raw = json.loads(m.web_app_data.data)
-        cfg, _rows, total = quote(raw)
-        pdf = await asyncio.to_thread(build_kp, cfg, total, CONTACT_TEXT)
+        cfg = clean(raw)
+        total = calc(cfg)
+        client = {k: str(raw.get(k, ""))[:80].strip() if isinstance(raw, dict) else "" for k in ("name", "phone", "city")}
+        no = "КП-" + datetime.now().strftime("%y%m%d-%H%M")
+        pdf = await asyncio.to_thread(build_kp, cfg, total, CONTACT_TEXT, client, no)
     except Exception:
         logging.exception("bad web_app_data: %r", m.web_app_data.data)
         await m.answer("Не вдалося сформувати пропозицію, спробуйте ще раз.", reply_markup=main_kb())
         return
-    text = describe(cfg, total)
+    text = describe(cfg, total, client)
     LAST_QUOTE[m.from_user.id] = text
-    fname = f"KP_pobutivka_{cfg['len']}m.pdf"
+    fname = f"{no}_pobutivka_{cfg['L']}m.pdf"
     await m.answer_document(
         BufferedInputFile(pdf, filename=fname),
-        caption=text + "\n\nКомерційна пропозиція у PDF. Ціна орієнтовна. Передайте номер, і менеджер уточнить деталі.",
+        caption=text + "\n\nКомерційна пропозиція у PDF. Ціна без доставки, остаточну вартість підтверджує менеджер.",
         reply_markup=after_kb(),
     )
     await bot.send_document(

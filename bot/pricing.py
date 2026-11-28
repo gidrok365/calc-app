@@ -1,83 +1,140 @@
-"""Розрахунок вартості побутівки (UAH). Тримати синхронно з блоком PRICING у webapp/index.html."""
+"""Ціни продажу та опис комплектації. Тримати синхронно з блоком PRICING у index.html."""
 
-MARGIN = 0.25
-
-COLORS = [
-    "Синій, RAL 5005",
-    "Зелений, RAL 6005",
-    "Коричневий, RAL 8017",
-    "Сірий, RAL 7024",
-    "Червоний, RAL 3005",
+P = {
+    "base": {4: 137500, 5: 154000, 6: 170500},
+    "win": 5500,
+    "fin": {"walls": {4: 17000, 5: 18500, 6: 20500}, "full": {4: 19500, 5: 21500, 6: 23000}},
+    "part": {"osb": 15500, "ldsp": 17500},
+    "bath": 58500,
+    "lino": 1200,
+    "roof": {
+        "gable": {"prof": {4: 15900, 5: 18800, 6: 21400}, "tile": {4: 16600, 5: 19700, 6: 22500}},
+        "hip": {4: 19900, 5: 23100, 6: 26700},
+    },
+    "ext": {"siding": {4: 17000, 5: 19400, 6: 22000}, "panel": {4: 18700, 5: 21500, 6: 24300}},
+}
+RF = {"flat": "Односхилий", "gable": "Двосхилий", "hip": "Чотирисхилий"}
+EXT = {"prof": "Профнастил С10", "siding": "Металосайдинг під брус", "panel": "Стінові фасадні панелі"}
+FIN = {
+    "osb": "OSB на стінах і стелі",
+    "walls": "Стіни ЛДСП дуб Сонома, стеля OSB + ПВХ-панелі",
+    "full": "Стіни ЛДСП дуб Сонома, стеля біла",
+}
+COL = [
+    ("#45322e", "Коричневий RAL 8017"),
+    ("#474a51", "Графіт RAL 7024"),
+    ("#2f4538", "Зелений RAL 6005"),
+    ("#1e2d6b", "Синій RAL 5005"),
+    ("#7a1f22", "Вишня RAL 3005"),
 ]
 
 
-def _round100(x: float) -> int:
-    # як Math.round(x / 100) * 100 в JS (половинки вгору)
-    import math
-    return int(math.floor(x / 100 + 0.5) * 100)
+def fmt(n: int) -> str:
+    return f"{int(n):,}".replace(",", " ")
 
 
-def clean(cfg: dict) -> dict:
-    """Приводить конфіг із Mini App до допустимих значень."""
-    length = min(9, max(3, int(cfg.get("len", 6))))
-    return {
-        "len": length,
-        "win": min(4, max(0, int(cfg.get("win", 2)))),
-        "color": min(len(COLORS) - 1, max(0, int(cfg.get("color", 0)))),
-        "ins": bool(cfg.get("ins", True)),
-        "elec": bool(cfg.get("elec", True)),
-        "bath": bool(cfg.get("bath", False)) and length >= 4,
+def fa(x: float) -> str:
+    return str(x).replace(".", ",")
+
+
+def area(c: dict) -> float:
+    return round(c["L"] * 2.4, 1)
+
+
+def max_p(c: dict) -> int:
+    if c["bath"]:
+        return 1 if c["L"] == 6 else 0
+    return 1 if c["L"] == 4 else 2
+
+
+def clean(raw) -> dict:
+    """Приводить конфіг від клієнта до допустимого вигляду."""
+    raw = raw if isinstance(raw, dict) else {}
+    if isinstance(raw.get("cfg"), dict):
+        raw = raw["cfg"]
+
+    def pick(key, allowed, default):
+        v = raw.get(key, default)
+        return v if v in allowed else default
+
+    def num(key, lo, hi, default):
+        try:
+            v = int(raw.get(key, default))
+        except (TypeError, ValueError):
+            v = default
+        return max(lo, min(hi, v))
+
+    c = {
+        "L": pick("L", (4, 5, 6), 6),
+        "w": num("w", 1, 4, 2),
+        "p": num("p", 0, 2, 0),
+        "fin": pick("fin", tuple(FIN), "osb"),
+        "lino": bool(raw.get("lino", False)),
+        "bath": bool(raw.get("bath", False)),
+        "c": num("c", 0, len(COL) - 1, 1),
+        "r": pick("r", tuple(RF), "gable"),
+        "rm": pick("rm", ("prof", "tile"), "tile"),
+        "e": pick("e", tuple(EXT), "prof"),
     }
+    if c["r"] == "hip":
+        c["rm"] = "tile"
+    c["p"] = min(c["p"], max_p(c))
+    return c
 
 
-def quote(cfg: dict):
-    c = clean(cfg)
-    L, win = c["len"], c["win"]
-    k = L / 6
-    cats = []
-    frame = 2454.7 * L + 1400 + 1143.5 * L + 1000 * k
-    clad = 3403.3 * L + 1000 + 416.7 * L + 1200 * k + 1500 * k
-    osb = 3028.3 * L
-    insul = 1314.8 * L + 203.7 * L
-    doors_win = 7200 + 3900 * win
-    el = 2000 * k
-    work = 3000 * L + 13000 + (2500 if c["bath"] else 0)
-    cats.append(("Каркас (металевий профіль і брус)", frame))
-    cats.append(("Зовнішня обшивка та покрівля", clad))
-    cats.append(("Внутрішня обшивка (OSB)", osb))
-    if c["ins"]:
-        cats.append(("Утеплення та пароізоляція", insul))
-    cats.append((f"Двері і вікна ({win})" if win else "Двері", doors_win))
-    if c["elec"]:
-        cats.append(("Електрика", el))
+def calc(c: dict) -> int:
+    L = c["L"]
+    t = P["base"][L] + (c["w"] - 2) * P["win"]
+    if c["r"] == "gable":
+        t += P["roof"]["gable"][c["rm"]][L]
+    if c["r"] == "hip":
+        t += P["roof"]["hip"][L]
+    if c["e"] != "prof":
+        t += P["ext"][c["e"]][L]
+    if c["fin"] != "osb":
+        t += P["fin"][c["fin"]][L]
     if c["bath"]:
-        cats.append(("Санвузол", 4300))
-    cats.append(("Виготовлення та монтаж", work))
-    rows = [(name, _round100(v * (1 + MARGIN))) for name, v in cats]
-    total = sum(p for _, p in rows)
-    return c, rows, total
+        t += P["bath"]
+    if c["p"] > 0:
+        t += c["p"] * (P["part"]["osb"] if c["fin"] == "osb" else P["part"]["ldsp"])
+    if c["lino"]:
+        t += round(area(c) * P["lino"])
+    return t
 
 
-def fmt(n: float) -> str:
-    return f"{round(n):,}".replace(",", " ")
-
-
-COLOR_HEX = ["#2F5D8A", "#2E5E45", "#6B4636", "#5C6166", "#8A2F3A"]
-
-
-def specs(c: dict):
-    """Опис комплектації для клієнта (без сум). Тримати синхронно з SPECS у webapp/index.html."""
-    rows = [
-        ("Каркас", "Сталева профільна труба (60×30, 40×40, 40×20, 20×20 мм), стійки з кроком 750 мм, підлога на дерев'яних лагах"),
-        ("Зовнішня обшивка", "Профнастил, колір: " + COLORS[c["color"]]),
-        ("Покрівля", "Профнастил"),
-        ("Внутрішня обшивка", "Плити OSB"),
-    ]
-    if c["ins"]:
-        rows.append(("Утеплення", "Мінеральна вата, пароізоляційна плівка"))
-    rows.append(("Двері та вікна", "Вхідні двері" + (f", вікон: {c['win']}" if c["win"] else "")))
-    if c["elec"]:
-        rows.append(("Електрика", "Електропроводка"))
+def specs(c: dict) -> list[tuple[str, str]]:
+    r = []
+    r.append(("Розмір", f"{c['L']},0 × 2,4 м, площа {fa(area(c))} м²"))
+    r.append(("Каркас", "Сталева профільна труба (60×30, 40×40, 40×20, 20×20 мм), стійки з кроком 750 мм, підлога на дерев'яних лагах"))
+    r.append(("Зовнішня обшивка", EXT[c["e"]] + ", колір: " + COL[c["c"]][1]
+              + ("" if c["e"] == "prof" else ". Підсилений каркас (стійки 40×20 удвічі частіше), обрамлення кутів і прорізів")))
+    if c["r"] == "flat":
+        roof = "Односхила, профнастил ПК-20"
+    elif c["r"] == "gable":
+        roof = ("Двосхила, " + ("металочерепиця" if c["rm"] == "tile" else "профнастил ПК-20")
+                + ": ферми з труби 40×20 з горизонтальною затяжкою (стеля всередині рівна), обрешітка, покриття, коньковi та торцеві планки")
+    else:
+        roof = "Чотирисхила, металочерепиця: ферми з труби 40×20 з горизонтальною затяжкою (стеля всередині рівна), обрешітка, покриття, коньковi планки та крапельники"
+    r.append(("Покрівля", roof))
+    r.append(("Внутрішнє оздоблення", FIN[c["fin"]]))
+    r.append(("Утеплення", "Мінеральна вата, пароізоляційна плівка"))
+    r.append(("Двері та вікна", f"Вхідні двері, вікна 90×100: {c['w']} шт."))
+    r.append(("Електрика", "Електропроводка"))
     if c["bath"]:
-        rows.append(("Санвузол", "Окрема секція 1,5 м: перегородка, двері МДФ, стіни ПВХ-панелі по OSB"))
-    return rows
+        r.append(("Санвузол 1,5 м", "Окрема секція: перегородка з дверима МДФ, ПВХ-панелі на стінах і стелі, душовий піддон зі шторкою та карнизом, унітаз-компакт, раковина на п'єдесталі, змішувачі для душу й раковини, сифони, розводка труб і каналізація, вікно 50×50, світильник"))
+    if c["p"] > 0:
+        r.append(("Перегородки", f"{c['p']} шт.: перегородка з дверима та світильником"))
+    if c["lino"]:
+        r.append(("Лінолеум", f"З плінтусом і укладанням, {fa(area(c))} м²"))
+    return r
+
+
+def slots(c: dict) -> list[tuple[str, float]]:
+    if c["bath"]:
+        sl = [("f", .75), ("b", .3), ("b", .75), ("b", .5)]
+    else:
+        sl = [("f", .25), ("f", .75), ("b", .5), ("b", .25)]
+    sl = sl[: c["w"]]
+    if not c["bath"] and c["w"] == 4:
+        sl = [("f", .25), ("f", .75), ("b", .25), ("b", .75)]
+    return sl

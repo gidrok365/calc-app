@@ -11,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from pricing import COLOR_HEX, fmt, specs
+from pricing import COL, fmt, specs, slots
 
 _FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 pdfmetrics.registerFont(TTFont("DV", os.path.join(_FONTS, "DejaVuSans.ttf")))
@@ -36,11 +36,15 @@ class Drawing(Flowable):
         self.cfg, self.width, self.height = cfg, width, height
 
     def draw(self):
+        import math
         c, cv = self.cfg, self.canv
-        L, W, H = float(c["len"]), 2.4, 2.5
-        kx, ky = 0.45, 0.30  # зсув глибини
-        total_w = L + W * kx + 0.3
-        total_h = H + W * ky + 0.2
+        L, W, Y0, WH = float(c["L"]), 2.4, 0.15, 2.4
+        TOP = Y0 + WH
+        kx, ky = 0.45, 0.30
+        th = math.tan(math.radians(20))
+        roof_h = 0 if c["r"] == "flat" else 1.5 * th + 0.1
+        total_w = L + 0.6 + W * kx
+        total_h = TOP + roof_h + W * ky + 0.2
         s = min(self.width / total_w, self.height / total_h)
         ox = (self.width - (L + W * kx) * s) / 2
         oy = 0.05 * s
@@ -62,41 +66,74 @@ class Drawing(Flowable):
             else:
                 cv.drawPath(p, fill=1, stroke=0)
 
-        base = COLOR_HEX[c["color"]]
+        base = COL[c["c"]][0]
+        # ціла схема в координатах: x вздовж довжини, y висота, z глибина (0 = фасад)
         # права торцева стіна
-        poly([P(L, 0, 0), P(L, 0, W), P(L, H, W), P(L, H, 0)], _shade(base, 0.7))
+        poly([P(L, 0, 0), P(L, 0, W), P(L, TOP, W), P(L, TOP, 0)], _shade(base, 0.7))
         # фасад
-        poly([P(0, 0), P(L, 0), P(L, H), P(0, H)], colors.HexColor(base))
-        # ребра профнастилу
+        poly([P(0, 0), P(L, 0), P(L, TOP), P(0, TOP)], colors.HexColor(base))
+        # фактура зовнішньої обшивки
         cv.setStrokeColor(_shade(base, 0.82))
         cv.setLineWidth(0.5)
-        x = 0.2
-        while x < L:
-            cv.line(*P(x, 0.14), *P(x, H))
-            x += 0.2
+        if c["e"] == "prof":
+            x = 0.115
+            while x < L:
+                cv.line(*P(x, Y0), *P(x, TOP))
+                x += 0.115 * 2
+        else:
+            step = 0.3 if c["e"] == "siding" else 0.21
+            y = Y0 + step
+            while y < TOP:
+                cv.line(*P(0, y), *P(L, y))
+                y += step
         # нижня рама
-        poly([P(0, 0), P(L, 0), P(L, 0.14), P(0, 0.14)], colors.HexColor("#262A2E"))
+        poly([P(0, 0), P(L, 0), P(L, Y0), P(0, Y0)], colors.HexColor("#262A2E"))
         # дах
-        poly([P(-0.12, H, -0.12), P(L + 0.12, H, -0.12), P(L + 0.12, H, W + 0.12), P(-0.12, H, W + 0.12)], colors.HexColor("#3A3F45"), colors.HexColor("#2B2F34"))
-        # двері
-        poly([P(0.4, 0), P(1.3, 0), P(1.3, 2.0), P(0.4, 2.0)], colors.HexColor("#2A2D31"), colors.HexColor("#1C1E20"))
+        dark = colors.HexColor("#3A3F45")
+        edge = colors.HexColor("#2B2F34")
+        lt = colors.HexColor("#8A9096")
+        if c["r"] == "flat":
+            poly([P(-0.12, TOP, -0.12), P(L + 0.12, TOP, -0.12), P(L + 0.12, TOP, W + 0.12), P(-0.12, TOP, W + 0.12)], dark, edge)
+        else:
+            hw = 1.5
+            h = hw * th
+            eY = TOP - (hw - 1.2) * th
+            rY = eY + h
+            zm = W / 2  # коник по центру глибини
+            xe = L + 0.2 if c["r"] == "gable" else L + 0.3
+            xs = -0.2 if c["r"] == "gable" else -0.3
+            zf, zb = W / 2 + hw, W / 2 - hw  # фасадний і задній звіси
+            # правий фронтон / схил
+            if c["r"] == "gable":
+                poly([P(L, TOP, 0), P(L, TOP, W), P(L, TOP + 1.2 * th, zm)], _shade(base, 0.7))
+                poly([P(xs, eY, zb), P(xs, rY, zm), P(xe, rY, zm), P(xe, eY, zb)], _shade("#6b7078", 0.9), edge)
+                poly([P(xs, eY, zf), P(xe, eY, zf), P(xe, rY, zm), P(xs, rY, zm)], lt, edge)
+            else:
+                rl = max(.2, (L - 2.4) / 2)
+                cx0, cx1 = L / 2 - rl, L / 2 + rl
+                poly([P(xs, eY, zb), P(cx0, rY, zm), P(cx1, rY, zm), P(xe, eY, zb)], _shade("#6b7078", 0.9), edge)
+                poly([P(xe, eY, zf), P(xe, eY, zb), P(cx1, rY, zm)], _shade("#7a7f86", 0.9), edge)
+                poly([P(xs, eY, zf), P(xe, eY, zf), P(cx1, rY, zm), P(cx0, rY, zm)], lt, edge)
+                poly([P(xs, eY, zf), P(cx0, rY, zm), P(xs, eY, zb)], lt, edge)
+        # двері по центру фасаду
+        dx = L / 2
+        poly([P(dx - .45, Y0), P(dx + .45, Y0), P(dx + .45, 2.05), P(dx - .45, 2.05)], colors.HexColor("#2A2D31"), colors.HexColor("#1C1E20"))
         cv.setFillColor(colors.HexColor("#C9CDD1"))
-        cv.rect(*P(1.2, 0.95), 0.05 * s, 0.22 * s, fill=1, stroke=0)
-        # вікна на фасаді (як у 3D-моделі)
-        n_front = -(-c["win"] // 2)
-        z0, z1 = 1.5, (L - 1.8 if c["bath"] else L - 0.4)
-        if n_front > 0 and z1 - z0 >= 0.6:
-            slot = (z1 - z0) / n_front
-            ww = max(0.5, min(1.0, slot - 0.25))
-            for i in range(n_front):
-                cx = z0 + slot * (i + 0.5)
-                poly([P(cx - ww / 2, 0.6), P(cx + ww / 2, 0.6), P(cx + ww / 2, 1.5), P(cx - ww / 2, 1.5)],
-                     colors.HexColor("#8DB6CB"), colors.HexColor("#ECEFF1"))
+        cv.rect(*P(dx + .33, 1.0), 0.04 * s, 0.2 * s, fill=1, stroke=0)
+        # вікна на фасаді
+        room0 = 1.5 if c["bath"] else 0.0
+        roomW = L - room0
+        for side, k in slots(c):
+            if side != "f":
+                continue
+            cx = room0 + roomW * k
+            poly([P(cx - .45, Y0 + .8), P(cx + .45, Y0 + .8), P(cx + .45, Y0 + 1.8), P(cx - .45, Y0 + 1.8)],
+                 colors.HexColor("#8DB6CB"), colors.HexColor("#ECEFF1"))
 
 
-def build_kp(cfg: dict, total: int, contact: str = "") -> bytes:
+def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = None, no: str = "") -> bytes:
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm,
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=12 * mm, bottomMargin=10 * mm,
                             title="Комерційна пропозиція", author="gidrok.com.ua")
     st = lambda **k: ParagraphStyle("x", fontName=k.pop("fontName", "DV"), **k)
     h1 = st(fontName="DV-B", fontSize=22, leading=26, textColor=INK)
@@ -106,13 +143,19 @@ def build_kp(cfg: dict, total: int, contact: str = "") -> bytes:
     cellb = st(fontName="DV-B", fontSize=10, leading=14, textColor=INK)
     note = st(fontSize=8.5, leading=12, textColor=MUTED)
 
-    L = cfg["len"]
+    L = cfg["L"]
+    client = client or {}
+    who_line = " · ".join(x for x in (client.get("name"), client.get("phone"), client.get("city") and "доставка: " + client["city"]) if x)
     flow = [
         Paragraph("gidrok.com.ua", st(fontName="DV-B", fontSize=9, leading=12, textColor=ACCENT)),
         Paragraph("Комерційна пропозиція", h1),
-        Paragraph(f"Побутівка {L},0 × 2,4 × 2,5 м · {date.today():%d.%m.%Y}", meta),
+        Paragraph(f"{no + ' · ' if no else ''}Побутівка {L},0 × 2,4 м · {date.today():%d.%m.%Y}", meta),
+    ]
+    if who_line:
+        flow.append(Paragraph(who_line, meta))
+    flow += [
         Spacer(1, 8 * mm),
-        Drawing(cfg, 174 * mm, 78 * mm),
+        Drawing(cfg, 174 * mm, 56 * mm),
         Spacer(1, 6 * mm),
         Paragraph("Комплектація", h2),
     ]
@@ -121,7 +164,7 @@ def build_kp(cfg: dict, total: int, contact: str = "") -> bytes:
     t.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LINEBELOW", (0, 0), (-1, -1), 0.5, LINE),
-        ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
     ]))
     flow += [t, Spacer(1, 8 * mm)]
@@ -135,7 +178,7 @@ def build_kp(cfg: dict, total: int, contact: str = "") -> bytes:
         ("TOPPADDING", (0, 0), (-1, -1), 10), ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
     ]))
     flow += [price, Spacer(1, 4 * mm),
-             Paragraph("Вартість орієнтовна й залежить від замірів та комплектації. Точний розрахунок надаємо після уточнення деталей.", note)]
+             Paragraph("Ціна без доставки, остаточну вартість підтверджує менеджер.", note)]
     if contact:
         flow += [Spacer(1, 3 * mm), Paragraph(contact, note)]
     doc.build(flow)
