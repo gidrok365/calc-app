@@ -41,7 +41,7 @@ class Drawing(Flowable):
     def draw(self):
         import math
         c, cv = self.cfg, self.canv
-        L, W, Y0, WH = float(c["L"]), 2.4, 0.15, 2.4
+        L, W, Y0, WH = float(c["L"]), 2.4, 0.15, (2.35 if c["r"] == "flat" else 2.4)
         TOP = Y0 + WH
         kx, ky = 0.45, 0.30
         th = math.tan(math.radians(20))
@@ -72,7 +72,7 @@ class Drawing(Flowable):
         base = col_hex(c)
         # ціла схема в координатах: x вздовж довжини, y висота, z глибина (0 = фасад)
         # права торцева стіна
-        poly([P(L, 0, 0), P(L, 0, W), P(L, TOP, W), P(L, TOP, 0)], _shade(base, 0.7))
+        poly([P(L, 0, 0), P(L, 0, W), P(L, TOP - (0.1 if c["r"] == "flat" else 0), W), P(L, TOP, 0)], _shade(base, 0.7))
         # фасад
         poly([P(0, 0), P(L, 0), P(L, TOP), P(0, TOP)], colors.HexColor(base))
         # фактура зовнішньої обшивки
@@ -96,7 +96,7 @@ class Drawing(Flowable):
         edge = colors.HexColor("#2B2F34")
         lt = colors.HexColor("#8A9096")
         if c["r"] == "flat":
-            poly([P(-0.12, TOP, -0.12), P(L + 0.12, TOP, -0.12), P(L + 0.12, TOP, W + 0.12), P(-0.12, TOP, W + 0.12)], dark, edge)
+            poly([P(-0.12, TOP, -0.12), P(L + 0.12, TOP, -0.12), P(L + 0.12, TOP - 0.1, W + 0.12), P(-0.12, TOP - 0.1, W + 0.12)], dark if c["rm"] != "tile" else lt, edge)
         else:
             hw = 1.5
             h = hw * th
@@ -131,7 +131,7 @@ class Drawing(Flowable):
                 continue
             cx = room0 + roomW * k
             poly([P(cx - .45, Y0 + .8), P(cx + .45, Y0 + .8), P(cx + .45, Y0 + 1.8), P(cx - .45, Y0 + 1.8)],
-                 colors.HexColor("#8DB6CB"), colors.HexColor("#ECEFF1"))
+                 colors.HexColor("#8DB6CB"), colors.HexColor("#87532D" if c["e"] == "siding" and c.get("wc") == "wood" else "#ECEFF1"))
 
 
 def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = None, no: str = "",
