@@ -178,10 +178,10 @@ def describe(c: dict, total: int, client: dict) -> str:
     extra = [n for n, on in (("санвузол", c["bath"]), (f"перегородок: {c['p']}", c["p"]), ("лінолеум", c["lino"])) if on]
     lines = [
         f"<b>Побутівка {c['L']},0 × 2,4 м</b>",
-        f"Дах: {RF[c['r']].lower()}" + (", металочерепиця" if c["r"] == "hip" or (c["r"] == "gable" and c["rm"] == "tile") else ""),
+        f"Дах: {RF[c['r']].lower()}" + (", металочерепиця" if c["r"] == "hip" or (c["r"] in ("flat", "gable") and c["rm"] == "tile") else ""),
         f"Обшивка: {html.escape(EXT[c['e']])} · Колір: {col_name(c)}",
         f"Всередині: {html.escape(FIN[c['fin']])}",
-        f"Вікна: {c['w']}" + (" · " + ", ".join(extra) if extra else ""),
+        f"Вікна: {c['w']}; рами " + ("під дерево (+1 500 грн)" if c["e"] == "siding" and c.get("wc") == "wood" else "білі") + (" · " + ", ".join(extra) if extra else ""),
         f"<b>Вартість: {fmt(total)} грн</b>",
     ]
     cl = " · ".join(html.escape(x) for x in (client["name"], client["phone"], client["city"]) if x)
