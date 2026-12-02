@@ -353,17 +353,31 @@ $('dim').innerHTML='<b>'+s.L+' × '+fa(s.W)+' м</b>, '+fa(area())+' м²';
 $('tot').textContent=f(calcTotal());
 gallery();
 if(glOk)build();fit();}
-const IMG_OK=new Set(['roof-flat_ext-c10','roof-flat_ext-siding','roof-flat_ext-panel','roof-gable-prof_ext-c10','roof-gable-prof_ext-siding','roof-gable-prof_ext-panel','roof-gable-tile_ext-c10','roof-gable-tile_ext-siding','roof-gable-tile_ext-panel','roof-hip_ext-c10','roof-hip_ext-siding','roof-hip_ext-panel']);
+const IMG_OK=new Set(['roof-flat_ext-c10','roof-flat_ext-siding','roof-flat_ext-panel','roof-gable-prof_ext-c10','roof-gable-prof_ext-siding','roof-gable-prof_ext-panel','roof-gable-tile_ext-c10','roof-gable-tile_ext-siding','roof-gable-tile_ext-panel','roof-hip_ext-c10','roof-hip_ext-siding','roof-hip_ext-panel','post-3x2_ext-c10','post-3x2_ext-siding','post-3x1.5_ext-c10','post-3x1.5_ext-siding']);
 function gallery(){
+const it=[];
+const oak='«Золотий дуб»';
+let photoColor='';
+if(s.L===3){
+const post='post-3x'+s.W;
+const label='Пост охорони '+s.L+' × '+fa(s.W)+' м · ';
+if(IMG_OK.has(post+'_ext-c10'))it.push([post+'_ext-c10',label+'профнастил С10, графіт RAL 7024']);
+if(IMG_OK.has(post+'_ext-siding'))it.push([post+'_ext-siding',label+'металосайдинг під брус, '+oak]);
+photoColor='графіт RAL 7024 і '+oak+' (варіант обшивки на фото)';
+}else{
 const ek={prof:'c10',siding:'siding',panel:'panel'}[s.e];
 const rk=s.r==='flat'?'roof-flat':s.r==='gable'?'roof-gable-'+s.rm:'roof-hip';
-const it=[];
-if(IMG_OK.has(rk+'_ext-'+ek)&&!(s.r==='flat'&&s.rm==='tile'))it.push([rk+'_ext-'+ek,'Зовні: '+RF[s.r].toLowerCase()+' дах, '+EXT[s.e].toLowerCase()]);
+const exterior=rk+'_ext-'+ek;
+if(IMG_OK.has(exterior)&&!(s.r==='flat'&&s.rm==='tile')){
+it.push([exterior,'Зовні: '+RF[s.r].toLowerCase()+' дах, '+EXT[s.e].toLowerCase()]);
+photoColor=s.e==='siding'?oak:'коричневий RAL 8017';
+}
+}
 it.push([{osb:'int-osb',walls:'int-ldsp-pvc',full:'int-ldsp-white'}[s.fin],'Всередині: '+FIN[s.fin]]);
 if(s.bath)it.push(['int-bath','Санвузол']);
 if(s.p>0)it.push(['int-partition','Перегородка з дверима']);
 $('galr').innerHTML=it.map(a=>'<button data-img="img/'+a[0]+'.jpg"><img loading="lazy" src="img/'+a[0]+'.jpg" alt="'+a[1]+'"><small>'+a[1]+'</small></button>').join('');
-$('galh').textContent='Ілюстрації, колір на фото: коричневий RAL 8017. Ваш колір: '+(s.e==='siding'?'під дерево (золотий дуб)':COL[s.c][1])+'.';
+$('galh').textContent=photoColor?'Колір на фото: '+photoColor+'. Ваш колір: '+(s.e==='siding'?oak:COL[s.c][1])+'.':'';
 $('gal').hidden=false}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
 if(t.dataset.v)return;
