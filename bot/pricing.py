@@ -2,6 +2,8 @@
 
 P = {
     "base": {4: 137500, 5: 154000, 6: 170500},
+    # компактні 3 м: у базі 1 вікно, профнастил, односхилий дах, OSB
+    "mini": {1.5: 95000, 2.0: 101000},
     "win": 5500,
     "fin": {"walls": {4: 17000, 5: 18500, 6: 20500}, "full": {4: 19500, 5: 21500, 6: 23000}},
     "part": {"osb": 15500, "ldsp": 17500},
@@ -46,11 +48,21 @@ def fa(x: float) -> str:
     return str(x).replace(".", ",")
 
 
+def width(c: dict) -> float:
+    return float(c.get("W", 2.4))
+
+
+def dims(c: dict) -> str:
+    return f"{c['L']},0 × {fa(width(c))} м"
+
+
 def area(c: dict) -> float:
-    return round(c["L"] * 2.4, 1)
+    return round(c["L"] * width(c), 1)
 
 
 def max_p(c: dict) -> int:
+    if c["L"] == 3:
+        return 0
     if c["bath"]:
         return 1 if c["L"] == 6 else 0
     return 1 if c["L"] == 4 else 2
@@ -74,7 +86,7 @@ def clean(raw) -> dict:
         return max(lo, min(hi, v))
 
     c = {
-        "L": pick("L", (4, 5, 6), 6),
+        "L": pick("L", (3, 4, 5, 6), 6),
         "w": num("w", 1, 4, 2),
         "p": num("p", 0, 2, 0),
         "fin": pick("fin", tuple(FIN), "osb"),
@@ -86,6 +98,16 @@ def clean(raw) -> dict:
         "e": pick("e", tuple(EXT), "prof"),
         "wc": pick("wc", ("white", "wood"), "white"),
     }
+    try:
+        W = float(raw.get("W", 2.4))
+    except (TypeError, ValueError):
+        W = 2.4
+    if c["L"] == 3:
+        # компактні: тільки базова комплектація
+        c.update(W=W if W in (1.5, 2.0) else 2.0, w=min(c["w"], 2), r="flat", rm="prof", e="prof",
+                 fin="osb", bath=False, p=0, wc="white")
+    else:
+        c["W"] = 2.4
     if c["r"] == "hip":
         c["rm"] = "tile"
     if c["e"] != "siding":
@@ -96,6 +118,11 @@ def clean(raw) -> dict:
 
 def calc(c: dict) -> int:
     L = c["L"]
+    if L == 3:
+        t = P["mini"][width(c)] + (c["w"] - 1) * P["win"]
+        if c["lino"]:
+            t += round(area(c) * P["lino"])
+        return t
     t = P["base"][L] + (c["w"] - 2) * P["win"]
     if c["r"] == "gable":
         t += P["roof"]["gable"][c["rm"]][L]
@@ -118,7 +145,7 @@ def calc(c: dict) -> int:
 
 def specs(c: dict) -> list[tuple[str, str]]:
     r = []
-    r.append(("Розмір", f"{c['L']},0 × 2,4 м, площа {fa(area(c))} м²"))
+    r.append(("Розмір", f"{dims(c)}, площа {fa(area(c))} м²"))
     r.append(("Каркас", "Сталева профільна труба (60×30, 40×40, 40×20, 20×20 мм), стійки з кроком 750 мм, підлога на дерев'яних лагах"))
     r.append(("Зовнішня обшивка", EXT[c["e"]] + ", колір: " + col_name(c)
               + ("" if c["e"] == "prof" else ". Підсилений каркас (стійки 40×20 удвічі частіше), обрамлення кутів і прорізів")))
@@ -146,6 +173,8 @@ def specs(c: dict) -> list[tuple[str, str]]:
 
 
 def slots(c: dict) -> list[tuple[str, float]]:
+    if c["L"] == 3:  # спереду тільки двері, вікна на задній стіні
+        return [("b", .5)] if c["w"] == 1 else [("b", .25), ("b", .75)]
     if c["bath"]:
         sl = [("f", .75), ("b", .3), ("b", .75), ("b", .5)]
     else:

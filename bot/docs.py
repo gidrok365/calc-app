@@ -202,7 +202,7 @@ def numbers(o: dict) -> tuple[str, str]:
 
 
 def item_name(cfg: dict) -> str:
-    return f"Модульна споруда {cfg['L'] * 1000}*2400"
+    return f"Модульна споруда {cfg['L'] * 1000}*{round(float(cfg.get('W', 2.4)) * 1000)}"
 
 
 def lines(o: dict) -> list[tuple[str, str, int]]:

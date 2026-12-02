@@ -100,7 +100,7 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5
 
 <div class="card" id="gal" hidden><h2>Як це виглядає</h2><div class="gal" id="galr"></div><span class="hint" id="galh"></span></div>
 
-<div class="card"><h2>Довжина (ширина 2,4 м)</h2><div class="row" id="gL"></div></div>
+<div class="card"><h2>Розмір</h2><div class="row" id="gL"></div><span class="hint" id="hL" style="margin-top:8px"></span></div>
 
 <div class="card"><h2>Дах</h2><div class="row" id="gR"></div><div class="row" id="gRM" style="margin-top:8px"></div><span class="hint" id="hr" style="margin-top:8px"></span></div>
 
@@ -109,7 +109,7 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5
 <div class="card"><h2>Колір</h2><div class="chips" id="gC"></div></div>
 
 <div class="card"><div class="st"><span>
-<h2 style="margin:0">Вікна 90×100</h2><span class="hint">У базі 2 вікна, кожне наступне +<span id="wp"></span></span></span>
+<h2 style="margin:0">Вікна 90×100</h2><span class="hint" id="wh"></span></span>
 <div class="btns"><button class="sq" data-k="w" data-d="-1" aria-label="Менше вікон">−</button><b id="vw"></b><button class="sq" data-k="w" data-d="1" aria-label="Більше вікон">+</button></div></div><div id="gWC" class="row" style="margin-top:10px"></div></div>
 
 <div class="card"><div class="st"><span class="swi" style="background-image:url(tex/pvc.jpg)"></span><div style="flex:1"><h2 style="margin:0">Санвузол 1,5 м</h2><span class="hint" id="hb"></span></div>
@@ -146,16 +146,17 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5
 <script>
 const CFG={site:'gidrok.com.ua'};
 /*PRICING-START (ціни продажу, грн; тримати синхронно з bot/pricing.py)*/
-const P={base:{4:137500,5:154000,6:170500},win:5500,woodWindow:1500,fin:{walls:{4:17000,5:18500,6:20500},full:{4:19500,5:21500,6:23000}},part:{osb:15500,ldsp:17500},bath:58500,lino:1200,roof:{gable:{prof:{4:15900,5:18800,6:21400},tile:{4:16600,5:19700,6:22500}},hip:{4:19900,5:23100,6:26700}},ext:{siding:{4:17000,5:19400,6:22000},panel:{4:18700,5:21500,6:24300}}};
+const P={base:{4:137500,5:154000,6:170500},mini:{'1.5':95000,'2':101000},win:5500,woodWindow:1500,fin:{walls:{4:17000,5:18500,6:20500},full:{4:19500,5:21500,6:23000}},part:{osb:15500,ldsp:17500},bath:58500,lino:1200,roof:{gable:{prof:{4:15900,5:18800,6:21400},tile:{4:16600,5:19700,6:22500}},hip:{4:19900,5:23100,6:26700}},ext:{siding:{4:17000,5:19400,6:22000},panel:{4:18700,5:21500,6:24300}}};
 const RF={flat:'Односхилий',gable:'Двосхилий',hip:'Чотирисхилий'};
 const EXT={prof:'Профнастил С10',siding:'Металосайдинг під брус',panel:'Стінові фасадні панелі'};
 const FIN={osb:'OSB на стінах і стелі',walls:'Стіни ЛДСП дуб Сонома, стеля OSB + ПВХ-панелі',full:'Стіни ЛДСП дуб Сонома, стеля біла'};
 const COL=[['#45322e','Коричневий RAL 8017'],['#474a51','Графіт RAL 7024'],['#2f4538','Зелений RAL 6005'],['#1e2d6b','Синій RAL 5005'],['#7a1f22','Вишня RAL 3005']];
-const s={L:6,w:1,p:0,fin:'osb',lino:false,bath:false,c:1,r:'flat',rm:'tile',e:'siding',wc:'white'};
-const area=c=>+((c||s).L*2.4).toFixed(1);
-const maxP=c=>{c=c||s;return c.bath?(c.L===6?1:0):(c.L===4?1:2)};
+const s={L:6,W:2.4,w:1,p:0,fin:'osb',lino:false,bath:false,c:1,r:'flat',rm:'tile',e:'siding',wc:'white'};
+const area=c=>{c=c||s;return +(c.L*(c.W||2.4)).toFixed(1)};
+const maxP=c=>{c=c||s;if(c.L===3)return 0;return c.bath?(c.L===6?1:0):(c.L===4?1:2)};
 function calcTotal(c){
 c=c||s;const L=c.L;
+if(L===3){let m=P.mini[String(c.W)]+(c.w-1)*P.win;if(c.lino)m+=Math.round(area(c)*P.lino);return m}
 let t=P.base[L]+(c.w-2)*P.win;
 if(c.r==='gable')t+=P.roof.gable[c.rm][L];
 if(c.r==='hip')t+=P.roof.hip[L];
@@ -174,7 +175,7 @@ const fa=n=>String(n).replace('.',',');
 /* Опис комплектації для клієнта (без сум). Тримати синхронно зі specs() у bot/pricing.py */
 function specs(c){
 c=c||s;const r=[];
-r.push(['Розмір',c.L+',0 × 2,4 м, площа '+fa(area(c))+' м²']);
+r.push(['Розмір',c.L+',0 × '+fa(c.W||2.4)+' м, площа '+fa(area(c))+' м²']);
 r.push(['Каркас',"Сталева профільна труба (60×30, 40×40, 40×20, 20×20 мм), стійки з кроком 750 мм, підлога на дерев'яних лагах"]);
 r.push(['Зовнішня обшивка',EXT[c.e]+', колір: '+(c.e==='siding'?'під дерево (золотий дуб)':COL[c.c][1])+(c.e!=='prof'?'. Підсилений каркас (стійки 40×20 удвічі частіше), обрамлення кутів і прорізів':'')]);
 r.push(['Покрівля',c.r==='flat'?'Односхила, '+(c.rm==='tile'?'темна металочерепиця':'профнастил ПК-20')+'; фасад 2,5 м, задня стіна 2,4 м':c.r==='gable'?'Двосхила, '+(c.rm==='tile'?'металочерепиця':'профнастил ПК-20')+': ферми з труби 40×20 з горизонтальною затяжкою (стеля всередині рівна), обрешітка, покриття, коньковi та торцеві планки':'Чотирисхила, металочерепиця: ферми з труби 40×20 з горизонтальною затяжкою (стеля всередині рівна), обрешітка, покриття, коньковi планки та крапельники']);
@@ -187,7 +188,7 @@ if(c.p>0)r.push(['Перегородки',c.p+' шт.: перегородка з
 if(c.lino)r.push(['Лінолеум','З плінтусом і укладанням, '+fa(area(c))+' м²']);
 return r}
 
-function slots(){let sl=s.bath?[['f',.75],['b',.3],['b',.75],['b',.5]]:[['f',.75],['f',.25],['b',.5],['b',.25]];sl=sl.slice(0,s.w);if(!s.bath&&s.w===4)sl=[['f',.25],['f',.75],['b',.25],['b',.75]];return sl}
+function slots(){if(s.L===3)return s.w===1?[['b',.5]]:[['b',.25],['b',.75]];let sl=s.bath?[['f',.75],['b',.3],['b',.75],['b',.5]]:[['f',.75],['f',.25],['b',.5],['b',.25]];sl=sl.slice(0,s.w);if(!s.bath&&s.w===4)sl=[['f',.25],['f',.75],['b',.25],['b',.75]];return sl}
 
 /* ---------- 3D ---------- */
 const T=THREE;
@@ -229,32 +230,32 @@ let cab=null;
 function disposeCab(){if(!cab)return;scene.remove(cab);cab.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.userData&&o.material.userData.own){const mp=o.material.map;if(mp&&mp.isClone)mp.dispose();o.material.dispose()}})}
 function build(){
 disposeCab();cab=new T.Group();
-const L=s.L,col=new T.Color(s.e==='siding'?'#b07a45':COL[s.c][0]),Y0=.15,WH=s.r==='flat'?2.35:2.4,TOP=Y0+WH;
+const L=s.L,Wd=s.W||2.4,hz=Wd/2,col=new T.Color(s.e==='siding'?'#b07a45':COL[s.c][0]),Y0=.15,WH=s.r==='flat'?2.35:2.4,TOP=Y0+WH;
 const own=m=>{m.userData.own=true;return m};
 function wallMat(len,hgt){const t=TX[WT[s.e]].clone();t.needsUpdate=true;t.isClone=true;
 const z=TS[WT[s.e]];t.repeat.set(len/z[0],hgt/z[1]);
 return own(new T.MeshStandardMaterial({color:col,map:t,roughness:.55,metalness:.15}))}
 function box(w,h,d,m,x,y,z,cast=true){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;cab.add(o);return o}
-box(L+1.8,.05,3.9,padMat,0,.025,0,false);
-box(L,.1,2.4,darkMat,0,.1,0);
-box(L,WH,.1,wallMat(L,WH),0,Y0+WH/2,1.15);
-box(L,s.r==='flat'?WH-.1:WH,.1,wallMat(L,WH),0,Y0+(s.r==='flat'?WH-.1:WH)/2,-1.15);
+box(L+1.8,.05,Wd+1.5,padMat,0,.025,0,false);
+box(L,.1,Wd,darkMat,0,.1,0);
+box(L,WH,.1,wallMat(L,WH),0,Y0+WH/2,hz-.05);
+box(L,s.r==='flat'?WH-.1:WH,.1,wallMat(L,WH),0,Y0+(s.r==='flat'?WH-.1:WH)/2,-(hz-.05));
 if(s.r==='flat'){
- [-1,1].forEach(a=>{const x=a*(L/2-.05),m=wallMat(2.2,WH);m.side=T.DoubleSide;const g=face([V(x,Y0,-1.1),V(x,Y0,1.1),V(x,TOP,1.1),V(x,TOP-.1,-1.1)],V(0,0,1),V(0,1,0),TS[WT[s.e]][0],TS[WT[s.e]][1]);const side=new T.Mesh(g,m);side.castShadow=true;cab.add(side)});
+ [-1,1].forEach(a=>{const x=a*(L/2-.05),m=wallMat(Wd-.2,WH);m.side=T.DoubleSide;const g=face([V(x,Y0,-(hz-.1)),V(x,Y0,hz-.1),V(x,TOP,hz-.1),V(x,TOP-.1,-(hz-.1))],V(0,0,1),V(0,1,0),TS[WT[s.e]][0],TS[WT[s.e]][1]);const side=new T.Mesh(g,m);side.castShadow=true;cab.add(side)});
 }else{
  box(.1,WH,2.2,wallMat(2.2,WH),L/2-.05,Y0+WH/2,0);
  box(.1,WH,2.2,wallMat(2.2,WH),-L/2+.05,Y0+WH/2,0);
 }
 const trimC=s.e==='prof'?darkMat:own(new T.MeshStandardMaterial({color:col.clone().multiplyScalar(.78),roughness:.6,metalness:.15}));
 const tw=s.e==='prof'?.06:.09;
-[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(a=>box(tw,WH+.02,tw,trimC,a[0]*(L/2-tw/2+.01),Y0+WH/2,a[1]*(1.2-tw/2+.01)));
+[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(a=>box(tw,WH+.02,tw,trimC,a[0]*(L/2-tw/2+.01),Y0+WH/2,a[1]*(hz-tw/2+.01)));
 const rc=col.clone().multiplyScalar(.92);
 const rmat=(tx)=>own(new T.MeshStandardMaterial({color:rc,map:TX[tx],roughness:.5,metalness:.2,side:T.DoubleSide}));
 const th=Math.tan(20*Math.PI/180),hw=1.5;
 if(s.r==='flat'){
-const tx=s.rm==='tile'?'til':(TX.pk?'pk':'prof');const t=TX[tx].clone();t.needsUpdate=true;t.isClone=true;const zk=TS[tx];t.repeat.set((L+.3)/zk[0],2.7/zk[1]);
+const tx=s.rm==='tile'?'til':(TX.pk?'pk':'prof');const t=TX[tx].clone();t.needsUpdate=true;t.isClone=true;const zk=TS[tx];t.repeat.set((L+.3)/zk[0],(Wd+.3)/zk[1]);
 const top=own(new T.MeshStandardMaterial({color:rc,map:t,roughness:.5,metalness:.2}));
-const o=new T.Mesh(new T.BoxGeometry(L+.3,.08,2.7),[darkMat,darkMat,top,darkMat,darkMat,darkMat]);o.position.set(0,TOP-.01,0);o.rotation.x=-Math.atan(.1/2.4);o.castShadow=true;o.receiveShadow=true;cab.add(o);
+const o=new T.Mesh(new T.BoxGeometry(L+.3,.08,Wd+.3),[darkMat,darkMat,top,darkMat,darkMat,darkMat]);o.position.set(0,TOP-.01,0);o.rotation.x=-Math.atan(.1/Wd);o.castShadow=true;o.receiveShadow=true;cab.add(o);
 }else{
 const tx=(s.rm==='tile'||s.r==='hip')?'til':(TX.pk?'pk':'prof'),pu=TS[tx][0],pv=TS[tx][1];
 const rm=rmat(tx);
@@ -287,8 +288,8 @@ const dg=new T.Group();
 const dfr=new T.Mesh(new T.BoxGeometry(1.02,2.08,.05),darkMat);dfr.position.z=.025;dg.add(dfr);
 const dp=new T.Mesh(new T.BoxGeometry(.9,1.98,.04),new T.MeshStandardMaterial({color:0x30363d,roughness:.6,metalness:.3}));dp.position.z=.06;dg.add(dp);
 const dh=new T.Mesh(new T.BoxGeometry(.04,.22,.04),new T.MeshStandardMaterial({color:0xd5dadf,roughness:.3,metalness:.7}));dh.position.set(.33,-.05,.1);dg.add(dh);
-dg.position.set(0,Y0+1.05,1.2);cab.add(dg);
-box(.34,.08,.1,whiteMat,0,Y0+2.28,1.24,false);
+dg.position.set(0,Y0+1.05,hz);cab.add(dg);
+box(.34,.08,.1,whiteMat,0,Y0+2.28,hz+.04,false);
 /* вікна */
 function win(x,zs,w,h,yc){const g=new T.Group();
 const frameMat=s.e==='siding'&&s.wc==='wood'?own(new T.MeshStandardMaterial({color:0x87532d,roughness:.55})):whiteMat;
@@ -296,7 +297,7 @@ const frameMat=s.e==='siding'&&s.wc==='wood'?own(new T.MeshStandardMaterial({col
 const gl=new T.Mesh(new T.BoxGeometry(w-.1,h-.1,.02),glassMat);gl.position.z=.075;g.add(gl);
 const mu=new T.Mesh(new T.BoxGeometry(.04,h-.1,.03),frameMat);mu.position.z=.085;g.add(mu);
 const sl=new T.Mesh(new T.BoxGeometry(w+.16,.04,.12),darkMat);sl.position.set(0,-(h/2+.06),.06);g.add(sl);
-g.position.set(x,yc,zs*1.2);if(zs<0)g.rotation.y=Math.PI;cab.add(g)}
+g.position.set(x,yc,zs*hz);if(zs<0)g.rotation.y=Math.PI;cab.add(g)}
 const room0=s.bath?1.5:0,roomW=L-room0;
 slots().forEach(([w,k])=>win(-L/2+room0+roomW*k,w==='f'?1:-1,.9,1.0,Y0+1.3));
 if(s.bath)win(-L/2+.75,-1,.5,.5,Y0+1.55);
@@ -325,10 +326,13 @@ function loop(){requestAnimationFrame(loop);if(!glOk)return;if(auto){az+=.0025;d
 
 /* ---------- інтерфейс ---------- */
 function render(){
+if(s.L===3){Object.assign(s,{r:'flat',rm:'prof',e:'prof',fin:'osb',bath:false,p:0,wc:'white'});if(s.w>2)s.w=2;if(s.W!==1.5&&s.W!==2)s.W=2}else s.W=2.4;
 const mp=maxP();if(s.p>mp)s.p=mp;
 if(s.r==='hip')s.rm='tile';
 const L=s.L;
-$('gL').innerHTML=[4,5,6].map(l=>'<button class="opt" data-l="'+l+'" aria-pressed="'+(s.L===l)+'">'+l+' м<small>від '+f(P.base[l])+'</small></button>').join('');
+$('gL').innerHTML=[[3,1.5],[3,2],[4,2.4],[5,2.4],[6,2.4]].map(a=>'<button class="opt" data-l="'+a[0]+'" data-wd="'+a[1]+'" aria-pressed="'+(s.L===a[0]&&s.W===a[1])+'">'+a[0]+'×'+fa(a[1])+' м<small>від '+f(a[0]===3?P.mini[String(a[1])]:P.base[a[0]])+'</small></button>').join('');
+$('hL').textContent=s.L===3?'Компактна: профнастил С10, односхилий дах з профнастилу, OSB всередині, двері та 1 вікно в базі (можна 2). Санвузол, перегородки й інше оздоблення — на розмірах від 4 м.':'Ширина 2,4 м.';
+['gR','gE','gF','swb','hp'].forEach(id=>{$(id).closest('.card').hidden=s.L===3});
 $('gR').innerHTML=['flat','gable','hip'].map(k=>'<button class="opt" data-r="'+k+'" aria-pressed="'+(s.r===k)+'">'+RF[k]+'<small>'+(k==='flat'?'У базі':k==='gable'?'від +'+f(P.roof.gable.prof[L]):'+'+f(P.roof.hip[L]))+'</small></button>').join('');
 $('gRM').innerHTML=(s.r==='gable'||s.r==='flat')?[['prof','Профнастил ПК-20',s.r==='gable'?P.roof.gable.prof[L]:0],['tile','Металочерепиця',s.r==='gable'?P.roof.gable.tile[L]:0]].map(a=>'<button class="opt" data-rm="'+a[0]+'" aria-pressed="'+(s.rm===a[0])+'">'+a[1]+'<small>'+(a[2]?'+'+f(a[2]):'Без доплати')+'</small></button>').join(''):'';
 $('hr').textContent=s.r==='flat'?'Односхилий дах: фасад 2,5 м, задня стіна 2,4 м. Скат від фасаду назад; '+(s.rm==='tile'?'темна металочерепиця':'профнастил ПК-20')+'.':s.r==='gable'?'Ферми з труби 40×20 з горизонтальною затяжкою, тому стеля всередині рівна. У ціну входять ферми, обрешітка, покриття та планки.':'Чотирисхилий дах тільки з металочерепицею. Ферми з горизонтальною затяжкою, стеля всередині рівна.';
@@ -338,14 +342,14 @@ $('gF').innerHTML=Object.keys(FIN).map(k=>'<button class="opt fin" data-f="'+k+'
 $('gC').innerHTML=COL.map((c,i)=>'<button class="chip" data-c="'+i+'" style="background:'+c[0]+'" aria-pressed="'+(s.c===i)+'" aria-label="'+c[1]+'"></button>').join('');
 $('cn').textContent=s.e==='siding'?'під дерево (золотий дуб)':COL[s.c][1];
 $('gC').parentElement.hidden=s.e==='siding';
-$('wp').textContent=f(P.win);
+$('wh').textContent=(s.L===3?'У базі 1 вікно, друге +':'У базі 2 вікна, кожне наступне +')+f(P.win);
 $('gWC').innerHTML=s.e==='siding'?[['white','Білі рами','У базі'],['wood','Під дерево','+'+f(P.woodWindow)]].map(a=>'<button class="opt" data-wc="'+a[0]+'" aria-pressed="'+(s.wc===a[0])+'">'+a[1]+'<small>'+a[2]+'</small></button>').join(''):'';
 $('vw').textContent=s.w;$('vp').textContent=s.p;
 $('swb').setAttribute('aria-pressed',s.bath);$('sw').setAttribute('aria-pressed',s.lino);
 $('hb').textContent="Душ зі шторкою, унітаз, раковина, ПВХ-панелі, вікно 50×50, світло, двері МДФ. +"+f(P.bath);
 $('hp').textContent=(mp?'До '+mp+' шт., кожна +':'На цій довжині з санвузлом місця немає. Перегородка +')+f(s.fin==='osb'?P.part.osb:P.part.ldsp);
 $('hl').textContent='Підлога '+fa(area())+' м², '+P.lino+' грн за м² з плінтусом і укладанням';
-$('dim').innerHTML='<b>'+s.L+' × 2,4 м</b>, '+fa(area())+' м²';
+$('dim').innerHTML='<b>'+s.L+' × '+fa(s.W)+' м</b>, '+fa(area())+' м²';
 $('tot').textContent=f(calcTotal());
 gallery();
 if(glOk)build();fit();}
@@ -365,14 +369,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
 if(t.dataset.v)return;
 if(t.dataset.img){$('lbi').src=t.dataset.img;$('lb').hidden=false;return}
 if(t.id==='lbx'){$('lb').hidden=true;return}
-if(t.dataset.l)s.L=+t.dataset.l;
+if(t.dataset.l){s.L=+t.dataset.l;s.W=+t.dataset.wd}
 if(t.dataset.f)s.fin=t.dataset.f;
 if(t.dataset.c)s.c=+t.dataset.c;
 if(t.dataset.r){s.r=t.dataset.r;if(s.r==='hip')s.rm='tile'}
 if(t.dataset.rm&&(s.r==='gable'||s.r==='flat'))s.rm=t.dataset.rm;
 if(t.dataset.e){s.e=t.dataset.e;if(s.e!=='siding')s.wc='white'}
  if(t.dataset.wc)s.wc=t.dataset.wc;
-if(t.dataset.k){const d=+t.dataset.d;if(t.dataset.k==='w')s.w=Math.min(4,Math.max(1,s.w+d));else s.p=Math.min(maxP(),Math.max(0,s.p+d))}
+if(t.dataset.k){const d=+t.dataset.d;if(t.dataset.k==='w')s.w=Math.min(s.L===3?2:4,Math.max(1,s.w+d));else s.p=Math.min(maxP(),Math.max(0,s.p+d))}
 if(t.id==='sw')s.lino=!s.lino;
 if(t.id==='swb')s.bath=!s.bath;
 if(t.id==='up')return openSheet();
@@ -399,7 +403,7 @@ $('ms').textContent=inTg?'КП у PDF прийде вам у цей чат.':'С
 $('sheet').hidden=false}
 function closeSheet(){$('sheet').hidden=true}
 function send(){
-const payload={v:2,cfg:{L:s.L,w:s.w,p:s.p,fin:s.fin,lino:s.lino,bath:s.bath,c:s.c,r:s.r,rm:s.rm,e:s.e,wc:s.wc},name:$('nm').value.trim().slice(0,80),phone:$('ph').value.trim().slice(0,30),city:$('ct').value.trim().slice(0,80)};
+const payload={v:2,cfg:{L:s.L,W:s.W,w:s.w,p:s.p,fin:s.fin,lino:s.lino,bath:s.bath,c:s.c,r:s.r,rm:s.rm,e:s.e,wc:s.wc},name:$('nm').value.trim().slice(0,80),phone:$('ph').value.trim().slice(0,30),city:$('ct').value.trim().slice(0,80)};
 try{tg.sendData(JSON.stringify(payload))}catch(x){$('ms').textContent='Не вдалося надіслати. Скопіюйте КП й надішліть менеджеру.'}}
 function copy(){quote();const ok=()=>$('ms').textContent='Текст скопійовано.';
 const fb=()=>{try{const a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();ok()}catch(x){$('ms').textContent='Не вдалося скопіювати. Виділіть текст вручну.'}};

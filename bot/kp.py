@@ -14,7 +14,7 @@ from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, T
 from xml.sax.saxutils import escape
 
 from docs import fop, header
-from pricing import COL, col_hex, fmt, specs, slots
+from pricing import COL, col_hex, dims, fmt, specs, slots
 
 _FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 pdfmetrics.registerFont(TTFont("DV", os.path.join(_FONTS, "DejaVuSans.ttf")))
@@ -41,7 +41,7 @@ class Drawing(Flowable):
     def draw(self):
         import math
         c, cv = self.cfg, self.canv
-        L, W, Y0, WH = float(c["L"]), 2.4, 0.15, (2.35 if c["r"] == "flat" else 2.4)
+        L, W, Y0, WH = float(c["L"]), float(c.get("W", 2.4)), 0.15, (2.35 if c["r"] == "flat" else 2.4)
         TOP = Y0 + WH
         kx, ky = 0.45, 0.30
         th = math.tan(math.radians(20))
@@ -152,7 +152,7 @@ def build_kp(cfg: dict, total: int, contact: str = "", client: dict | None = Non
     who_line = " · ".join(x for x in (client.get("name"), client.get("phone"), client.get("city") and "доставка: " + client["city"]) if x)
     flow = header() + [
         Paragraph("Комерційна пропозиція", h1),
-        Paragraph(f"{no + ' · ' if no else ''}Побутівка {L},0 × 2,4 м · {date.today():%d.%m.%Y}", meta),
+        Paragraph(f"{no + ' · ' if no else ''}Побутівка {dims(cfg)} · {date.today():%d.%m.%Y}", meta),
     ]
     if who_line:
         flow.append(Paragraph(who_line, meta))

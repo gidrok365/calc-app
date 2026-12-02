@@ -27,7 +27,7 @@ from aiogram.fsm.state import State, StatesGroup
 
 from docs import BUYER_FIELDS, buyer, build_contract, build_invoice, delivery_text, grand_total, lines, numbers
 from kp import build_kp
-from pricing import COL, EXT, FIN, RF, calc, clean, col_name, fmt
+from pricing import COL, EXT, FIN, RF, calc, clean, col_name, dims, fmt
 
 
 def _load_env(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")):
@@ -110,7 +110,7 @@ def card_text(o: dict) -> str:
     ctr_no, inv_no = numbers(o)
     h = html.escape
     rows = [f"📋 <b>Заявка № {o['id']}</b> · договір №{ctr_no} · рахунок №{inv_no}",
-            f"Побутівка {o['cfg']['L']},0 × 2,4 м"]
+            f"Побутівка {dims(o['cfg'])}"]
     for k, (label, _) in BUYER_FIELDS.items():
         if k in ("delivery_addr", "delivery_price") and b["delivery"] != "delivery":
             continue
@@ -177,7 +177,7 @@ def after_kb() -> ReplyKeyboardMarkup:
 def describe(c: dict, total: int, client: dict) -> str:
     extra = [n for n, on in (("санвузол", c["bath"]), (f"перегородок: {c['p']}", c["p"]), ("лінолеум", c["lino"])) if on]
     lines = [
-        f"<b>Побутівка {c['L']},0 × 2,4 м</b>",
+        f"<b>Побутівка {dims(c)}</b>",
         f"Дах: {RF[c['r']].lower()}" + (", металочерепиця" if c["r"] == "hip" or (c["r"] in ("flat", "gable") and c["rm"] == "tile") else ""),
         f"Обшивка: {html.escape(EXT[c['e']])} · Колір: {col_name(c)}",
         f"Всередині: {html.escape(FIN[c['fin']])}",
