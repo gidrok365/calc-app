@@ -1,10 +1,10 @@
-"""КП: пост охорони 3×2 і 3×1,5 м (разовий документ, рендери з render/)."""
+"""КП: пост охорони 3×2 і 3×1,5 м (разовий документ, фото з hires/)."""
 import os
 import sys
 from datetime import date
 
 SP = os.path.dirname(os.path.abspath(__file__))
-REPO = "/home/user/calc-app"
+REPO = os.path.abspath(os.path.join(SP, "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "bot"))
 
 from reportlab.lib import colors  # noqa: E402
@@ -15,7 +15,7 @@ from reportlab.platypus import (Flowable, Image, KeepTogether, PageBreak, Paragr
 
 from docs import ACCENT, INK, LINE, MUTED, e, fop, header, st  # noqa: E402
 
-R = os.path.join(SP, "render")
+R = os.path.join(SP, "hires")
 NO = "КП-" + date.today().strftime("%y%m%d") + "-П"
 PRICES = {  # грн, без ПДВ, без доставки
     "3×2": {"prof": 125500, "siding": 139100, "panel": 140200},
@@ -112,7 +112,7 @@ def build(out):
     flow += [Paragraph("Пост охорони", h1),
              Paragraph(f"Комерційна пропозиція {NO} від {date.today():%d.%m.%Y} · два розміри: 3,0 × 2,0 м і 3,0 × 1,5 м",
                        meta), Spacer(1, 4 * mm),
-             img("post_3x2_siding_fr.jpg", FW), Spacer(1, 3 * mm)]
+             img("post-3x2_ext-siding.jpg", FW), Spacer(1, 3 * mm)]
     facts = [("3,0 × 2,0", "або 3,0 × 1,5 м"), ("2,5 м", "висота фасаду"), ("3 вікна", "огляд на 3 сторони"),
              ("Утеплений", "мінвата + пароізоляція")]
     ft = Table([[[Paragraph(a, st(fontName="DV-B", fontSize=13, leading=16, textColor=colors.white)),
@@ -152,9 +152,9 @@ def build(out):
                 Plan(L, W, colw, 40 * mm)]
 
     cards = Table([[card("3,0 × 2,0 м", "6,0 м² · пост на 1–2 охоронців, є місце для столу і шафи",
-                         "post_3x2_prof_fr.jpg", 3, 2),
+                         "post-3x2_ext-c10.jpg", 3, 2),
                     card("3,0 × 1,5 м", "4,5 м² · компактний пост на 1 охоронця, ставиться у вузькому проїзді",
-                         "post_3x1.5_siding_fl.jpg", 3, 1.5)]],
+                         "post-3x1.5_ext-siding.jpg", 3, 1.5)]],
                   colWidths=[colw + 3 * mm, colw + 3 * mm])
     cards.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                                ("RIGHTPADDING", (0, 0), (-1, -1), 6)]))
@@ -182,9 +182,9 @@ def build(out):
 
     # ---------- сторінка 3: варіанти обшивки, інтер'єр, умови ----------
     flow += [PageBreak()] + header(NO) + [Paragraph("Варіанти виконання", h2)]
-    g = Table([[img("post_3x1.5_siding_fr.jpg", colw), img("post_3x2_prof_fl.jpg", colw)],
+    g = Table([[img("post-3x1.5_ext-siding.jpg", colw), img("post-3x1.5_ext-c10.jpg", colw)],
                [Paragraph("Металосайдинг під брус · 3,0 × 1,5 м", note),
-                Paragraph("Профнастил С10, графіт · 3,0 × 2,0 м", note)]],
+                Paragraph("Профнастил С10, графіт · 3,0 × 1,5 м", note)]],
               colWidths=[colw + 3 * mm, colw + 3 * mm])
     g.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
                            ("VALIGN", (0, 0), (-1, -1), "TOP")]))
