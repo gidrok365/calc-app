@@ -38,7 +38,8 @@ echo "Папка: $REZKA_DIR  →  новый бот в $APP"
 # ---------- 2. find what the old REZKA runs as ----------
 say "Ищу запущенный старый REZKA"
 mapfile -t OLD_CT < <(docker ps -a --format '{{.ID}} {{.Names}} {{.Image}} {{.Label "com.docker.compose.project.working_dir"}}' \
-                      | grep -i rezka | grep -vi 'rezka-notes' | awk '{print $1}')
+                      | grep -i rezka | grep -viE 'rezka-notes|caddy' | awk '{print $1}')
+# NB: the shared Caddy (HTTPS for apex-racing, alias, ...) may live under a rezka folder; it is never stopped.
 mapfile -t OLD_UNITS < <(systemctl list-unit-files --type=service --no-legend 2>/dev/null \
                          | awk '{print $1}' | grep -i rezka | grep -v rezka-notes || true)
 PM2_USERS=()
