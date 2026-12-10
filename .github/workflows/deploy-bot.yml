@@ -1,0 +1,85 @@
+name: Deploy bot to VPS
+
+# The Mini App (index.html) is published by GitHub Pages on every push to main - unchanged.
+# This workflow updates the Telegram bot (bot/) on the OVH VPS: checks -> deploy -> health check,
+# rollback on the server if the bot does not start. It runs only when bot/ changes, so page edits
+# never restart the bot. Manual run: Actions -> "Deploy bot to VPS" -> Run workflow.
+# Needs repository secrets VPS_HOST, VPS_DEPLOY_KEY, VPS_KNOWN_HOSTS (see docs/AUTODEPLOY.md).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'bot/**'
+      - '.github/workflows/deploy-bot.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps-calcbot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: bot/requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Syntax
+        run: python -m compileall -q .
+      - name: Modules import with a dummy config
+        env:
+          BOT_TOKEN: '123456:CI-DUMMY'
+          WEBAPP_URL: https://gidrok365.github.io/calc-app/
+          ADMIN_CHAT_ID: '1'
+        run: python -c "import pricing, docs, kp, bot; print('ok')"
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP: calcbot
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+    steps:
+      - name: Autodeploy not configured
+        if: env.VPS_HOST == ''
+        run: echo "::warning::Deploy skipped - add secrets VPS_HOST, VPS_DEPLOY_KEY, VPS_KNOWN_HOSTS (see docs/AUTODEPLOY.md)"
+
+      - uses: actions/checkout@v4
+        if: env.VPS_HOST != ''
+
+      - name: Deploy (backup, restart, health check, rollback on failure)
+        if: env.VPS_HOST != ''
+        env:
+          KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          git archive --format=tar.gz HEAD \
+            | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+                  -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+                  "deploy@${VPS_HOST}" "deploy ${APP} ${GITHUB_SHA}" | tee deploy.log
+          grep -q '^DEPLOY_RESULT=success' deploy.log
+
+      - name: Summary
+        if: always() && env.VPS_HOST != ''
+        run: |
+          rm -f ~/.ssh/deploy_key
+          {
+            echo "### ${APP} -> VPS"
+            echo "Commit: \`${GITHUB_SHA::7}\`"
+            echo '```'; grep -E 'RESULT=|ROLLBACK|health' deploy.log 2>/dev/null || echo "no deploy log"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
