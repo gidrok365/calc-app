@@ -1,0 +1,10 @@
+python-telegram-bot>=21.6,<23
+librosa==1.0.1
+numpy==2.5.3
+scipy==1.18.1
+scikit-learn==1.9.1
+onnxruntime==1.29.0
+mir_eval==0.8.2
+pretty_midi==0.2.11.post0
+resampy==0.4.3
+typing-extensions

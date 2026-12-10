@@ -1,0 +1,9 @@
+services:
+  rezka-notes:
+    build: .
+    container_name: rezka-notes
+    env_file: .env
+    restart: unless-stopped
+    mem_limit: 3g
+    logging:
+      options: { max-size: "10m", max-file: "3" }
