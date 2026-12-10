@@ -36,6 +36,7 @@ class Result:
     seconds: float
     scale_notes: str
     workdir: str
+    pages: list = None  # png previews, file names inside workdir
 
 
 def _key(y, sr):
@@ -89,20 +90,35 @@ def _esc(s):
     return s.replace('\\', '').replace('"', "'")
 
 
-def transcribe(audio_path, title='Транскрипция', lilypond_bin='lilypond'):
+def transcribe(audio_path, title='Транскрипция', lilypond_bin='lilypond', outdir=None,
+               progress=lambda stage: None):
     from basic_pitch import ICASSP_2022_MODEL_PATH
     from basic_pitch.inference import predict
 
-    work = tempfile.mkdtemp(prefix='notes_')
+    work = outdir or tempfile.mkdtemp(prefix='notes_')
+    os.makedirs(work, exist_ok=True)
     wav = os.path.join(work, 'in.wav')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', audio_path, '-t', str(MAX_SECONDS),
-                    '-ac', '1', '-ar', '22050', wav], check=True, timeout=300)
+    progress('decode')
+    try:
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', audio_path, '-t', str(MAX_SECONDS),
+                        '-vn', '-ac', '1', '-ar', '22050', wav], check=True, timeout=300)
+    except subprocess.CalledProcessError:
+        raise ValueError('Не удалось прочитать аудио. Пришлите mp3, wav, m4a, ogg или flac.')
+    try:
+        return _run(wav, title, lilypond_bin, work, progress, predict, ICASSP_2022_MODEL_PATH)
+    finally:
+        if os.path.exists(wav):
+            os.remove(wav)
+
+
+def _run(wav, title, lilypond_bin, work, progress, predict, model):
 
     y, sr = librosa.load(wav, sr=22050, mono=True)
     seconds = len(y) / sr
     if seconds < 3:
         raise ValueError('Слишком короткий фрагмент (нужно хотя бы 3 секунды).')
 
+    progress('rhythm')
     tempo, beats = librosa.beat.beat_track(y=y, sr=sr)
     tempo = float(np.atleast_1d(tempo)[0])
     bt = librosa.frames_to_time(beats, sr=sr)
@@ -111,7 +127,7 @@ def transcribe(audio_path, title='Транскрипция', lilypond_bin='lilyp
         bt = np.arange(0, seconds, step)
     tonic, mode, flats, chroma = _key(y, sr)
 
-    model = ICASSP_2022_MODEL_PATH
+    progress('notes')
     _, _, notes = predict(wav, model, onset_threshold=0.5, frame_threshold=0.3,
                           minimum_note_length=80)
 
@@ -178,16 +194,21 @@ def transcribe(audio_path, title='Транскрипция', lilypond_bin='lilyp
 \score { << %s >> \layout { } \midi { } }
 ''' % (_esc(title)[:80], key_label, bpm, scale, staves)
 
+    progress('engrave')
     ly = os.path.join(work, 'score.ly')
     with open(ly, 'w', encoding='utf-8') as f:
         f.write(src)
-    subprocess.run([lilypond_bin, '-s', '-o', os.path.join(work, 'score'), ly],
+    subprocess.run([lilypond_bin, '-s', '--pdf', '--png', '-dresolution=110',
+                    '-o', os.path.join(work, 'score'), ly],
                    check=True, timeout=600, cwd=work)
     midi = os.path.join(work, 'score.midi')
-    if not os.path.exists(midi):
-        midi = os.path.join(work, 'score.mid')
+    if os.path.exists(midi):
+        os.replace(midi, os.path.join(work, 'score.mid'))
+    midi = os.path.join(work, 'score.mid')
+    pages = sorted((f for f in os.listdir(work) if f.startswith('score') and f.endswith('.png')),
+                   key=lambda f: int(''.join(c for c in f if c.isdigit()) or 0))
     return Result(pdf=os.path.join(work, 'score.pdf'), midi=midi, key=key_label, tempo=bpm,
-                  bars=n // 8, seconds=seconds, scale_notes=scale, workdir=work)
+                  bars=n // 8, seconds=seconds, scale_notes=scale, workdir=work, pages=pages)
 
 
 def cleanup(res_or_dir):

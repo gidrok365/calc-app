@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Ноты</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-bg-color,#fff); --bg2:var(--tg-theme-secondary-bg-color,#f2f2f5);
+  --tx:var(--tg-theme-text-color,#111); --hint:var(--tg-theme-hint-color,#8a8a8e);
+  --acc:var(--tg-theme-button-color,#2f7cf6); --acctx:var(--tg-theme-button-text-color,#fff);
+  --link:var(--tg-theme-link-color,#2f7cf6); --danger:var(--tg-theme-destructive-text-color,#e5484d);
+  --card:var(--tg-theme-section-bg-color,var(--bg));
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg2);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 14px calc(28px + env(safe-area-inset-bottom))}
+h1{font-size:26px;letter-spacing:-.02em;margin:6px 4px 2px}
+.sub{color:var(--hint);margin:0 4px 16px;font-size:14px}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 16px;border:1.5px dashed color-mix(in srgb,var(--hint) 55%,transparent);border-radius:14px;cursor:pointer}
+.drop .ic{width:52px;height:52px;border-radius:50%;background:color-mix(in srgb,var(--acc) 14%,transparent);display:grid;place-items:center;color:var(--acc)}
+.drop b{font-size:16px}
+.drop small{color:var(--hint)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:12px;padding:13px;font:600 15px/1 inherit;background:var(--acc);color:var(--acctx);cursor:pointer}
+.btn.sec{background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--link)}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px}
+.row .btn{flex:1}
+.title{font-weight:600;font-size:17px;margin:0 0 10px;word-break:break-word}
+.bar{height:6px;background:color-mix(in srgb,var(--hint) 22%,transparent);border-radius:9px;overflow:hidden;margin:6px 0 14px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:9px;transition:width .3s}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:flex;align-items:center;gap:10px;padding:6px 0;color:var(--hint)}
+.steps li .d{width:18px;height:18px;border-radius:50%;border:2px solid currentColor;flex:none;display:grid;place-items:center;font-size:11px}
+.steps li.on{color:var(--tx)} .steps li.on .d{border-color:var(--acc);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.ok{color:var(--tx)} .steps li.ok .d{background:var(--acc);border-color:var(--acc);color:var(--acctx)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{background:var(--bg2);border-radius:999px;padding:5px 11px;font-size:13px}
+.pages{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
+.pages img{width:100%;border-radius:10px;background:#fff;display:block}
+.note{color:var(--hint);font-size:12.5px;margin:10px 2px 0}
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid color-mix(in srgb,var(--hint) 18%,transparent);cursor:pointer}
+.item:last-child{border-bottom:0}
+.item .ic{width:38px;height:38px;border-radius:10px;background:var(--bg2);display:grid;place-items:center;flex:none;font-size:18px}
+.item .m{flex:1;min-width:0}
+.item .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.item .s{color:var(--hint);font-size:13px}
+.h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--hint);margin:18px 6px 8px}
+.err{color:var(--danger)}
+.back{background:none;border:0;color:var(--link);font:500 15px inherit;padding:4px 2px 12px;cursor:pointer}
+.empty{color:var(--hint);text-align:center;padding:14px 0 4px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+.toast.v{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <section id="home">
+    <h1>Ноты из музыки</h1>
+    <p class="sub">Загрузите запись — получите партитуру, MIDI, тональность и темп.</p>
+    <div class="card">
+      <label class="drop" for="file">
+        <span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+        <b>Выбрать аудио</b>
+        <small>mp3, wav, m4a, ogg, flac или видео · до 50 МБ · первые 10 минут</small>
+      </label>
+      <input id="file" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.flac,.opus,.aac" hidden>
+    </div>
+    <div class="h2">История</div>
+    <div class="card list" id="list"><div class="empty">Загрузите первый трек</div></div>
+  </section>
+
+  <section id="job" hidden>
+    <button class="back" id="back">‹ Назад</button>
+    <div class="card">
+      <p class="title" id="jt"></p>
+      <div id="upl" hidden><div class="s" id="uplt">Загружаю…</div><div class="bar"><i id="uplb"></i></div></div>
+      <ul class="steps" id="steps"></ul>
+      <p class="err" id="jerr" hidden></p>
+      <div id="res" hidden>
+        <div class="chips" id="chips"></div>
+        <div class="pages" id="pages"></div>
+        <button class="btn" id="send">Отправить PDF и MIDI в чат</button>
+        <div class="row" style="margin-top:8px">
+          <button class="btn sec" id="dlpdf">PDF</button>
+          <button class="btn sec" id="dlmid">MIDI</button>
+        </div>
+        <p class="note">Черновая автоматическая расшифровка: мелодия и бас, квантование к восьмым. Сверяйте на слух, MIDI удобно править в MuseScore.</p>
+      </div>
+    </div>
+    <button class="btn sec" id="del" hidden style="color:var(--danger)">Удалить</button>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const INIT = tg?.initData || '';
+const $ = id => document.getElementById(id);
+const STEPS = [['decode','Читаю аудио'],['rhythm','Темп и тональность'],['notes','Распознаю ноты'],['engrave','Рисую партитуру']];
+let current = null, timer = null;
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('v');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('v'),2600)}
+async function api(path, opt={}){
+  const r = await fetch(path,{...opt,headers:{...(opt.headers||{}),'X-Init-Data':INIT}});
+  if(!r.ok) throw new Error((await r.text()) || r.statusText);
+  return r.json();
+}
+const fmtDate = s => new Date(s*1000).toLocaleDateString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function loadList(){
+  if(!INIT){$('list').innerHTML='<div class="empty">Откройте приложение из бота в Telegram</div>';return}
+  try{
+    const jobs = await api('/api/jobs');
+    $('list').innerHTML = jobs.length ? jobs.map(j=>`
+      <div class="item" data-id="${j.id}">
+        <div class="ic">${j.status==='done'?'🎼':j.status==='error'?'⚠️':'⏳'}</div>
+        <div class="m"><div class="t">${esc(j.title)}</div>
+        <div class="s">${j.status==='done'?esc(j.key)+' · '+j.tempo+' BPM':esc(j.stage)} · ${fmtDate(j.created)}</div></div>
+      </div>`).join('') : '<div class="empty">Загрузите первый трек</div>';
+    document.querySelectorAll('.item').forEach(el=>el.onclick=()=>openJob(jobs.find(j=>j.id===el.dataset.id)));
+  }catch(e){$('list').innerHTML=`<div class="empty err">${esc(e.message)}</div>`}
+}
+
+function show(view){
+  $('home').hidden = view!=='home'; $('job').hidden = view!=='job';
+  if(tg?.BackButton){ view==='job' ? tg.BackButton.show() : tg.BackButton.hide() }
+  window.scrollTo(0,0);
+}
+function goHome(){clearTimeout(timer);current=null;show('home');loadList()}
+$('back').onclick = goHome; tg?.BackButton?.onClick(goHome);
+
+function render(j){
+  current = j;
+  $('jt').textContent = j.title;
+  const idx = STEPS.findIndex(s=>s[0]===j.status);
+  const done = j.status==='done';
+  $('steps').hidden = done || j.status==='error';
+  $('steps').innerHTML = (j.status==='queued' ? `<li class="on"><span class="d"></span>В очереди${j.ahead?`, передо мной ${j.ahead}`:''}</li>` : '') +
+    STEPS.map(([k,t],i)=>{const c = done||i<idx?'ok':i===idx?'on':'';return `<li class="${c}"><span class="d">${c==='ok'?'✓':''}</span>${t}</li>`}).join('');
+  $('jerr').hidden = j.status!=='error'; $('jerr').textContent = j.error||'';
+  $('res').hidden = !done;
+  $('del').hidden = !(done || j.status==='error');
+  if(done){
+    $('chips').innerHTML = [j.key, `≈ ${j.tempo} BPM`, `${j.bars} тактов`, j.scale].filter(Boolean).map(c=>`<span class="chip">${esc(c)}</span>`).join('');
+    const pages = j.pages||[];
+    if($('pages').dataset.id!==j.id){
+      $('pages').innerHTML = pages.map(p=>`<img loading="lazy" src="/f/${j.id}/${p}" alt="страница">`).join('');
+      $('pages').dataset.id = j.id;
+    }
+  }
+}
+async function poll(id){
+  clearTimeout(timer);
+  try{
+    const j = await api('/api/jobs/'+id);
+    if(!current || current.id!==id) return;
+    render(j);
+    if(j.status==='done'){tg?.HapticFeedback?.notificationOccurred('success');return}
+    if(j.status==='error'){tg?.HapticFeedback?.notificationOccurred('error');return}
+  }catch(e){}
+  timer = setTimeout(()=>poll(id), 2000);
+}
+function openJob(j){ $('upl').hidden = true; $('pages').dataset.id=''; show('job'); render(j); if(j.status!=='done'&&j.status!=='error') poll(j.id) }
+
+$('file').onchange = e => {
+  const f = e.target.files[0]; e.target.value='';
+  if(!f) return;
+  if(f.size > 50*1024*1024){toast('Файл больше 50 МБ');return}
+  if(!INIT){toast('Откройте приложение из бота');return}
+  current = {id:null,title:f.name.replace(/\.[^.]+$/,''),status:'upload'};
+  show('job'); $('jt').textContent = current.title;
+  $('steps').innerHTML=''; $('res').hidden=true; $('jerr').hidden=true; $('del').hidden=true; $('pages').dataset.id='';
+  $('upl').hidden=false; $('uplb').style.width='0';
+  const fd = new FormData(); fd.append('file', f, f.name);
+  const x = new XMLHttpRequest();
+  x.open('POST','/api/jobs'); x.setRequestHeader('X-Init-Data', INIT);
+  x.upload.onprogress = ev => { if(ev.lengthComputable){const p=Math.round(ev.loaded/ev.total*100);$('uplb').style.width=p+'%';$('uplt').textContent=`Загружаю… ${p}%`} };
+  x.onload = () => {
+    $('upl').hidden = true;
+    if(x.status!==200){ $('jerr').hidden=false; $('jerr').textContent = x.responseText||'Ошибка загрузки'; return }
+    const j = JSON.parse(x.responseText); render(j); poll(j.id);
+  };
+  x.onerror = () => { $('upl').hidden=true; $('jerr').hidden=false; $('jerr').textContent='Нет связи с сервером' };
+  x.send(fd);
+};
+
+$('send').onclick = async () => {
+  if(!current) return; const b=$('send'); b.disabled=true;
+  try{ await api(`/api/jobs/${current.id}/send`,{method:'POST'}); toast('Отправил в чат с ботом'); tg?.HapticFeedback?.notificationOccurred('success') }
+  catch(e){ toast(e.message) } finally{ b.disabled=false }
+};
+function download(ext, name){
+  if(!current) return;
+  const url = `${location.origin}/f/${current.id}/score.${ext}?dl=1`;
+  const fn = (current.title||'notes').replace(/[^\w\- а-яА-ЯёЁ]/g,'').slice(0,60)+'.'+ext;
+  if(tg?.downloadFile){ try{ tg.downloadFile({url, file_name: fn}); return }catch(e){} }
+  tg?.openLink ? tg.openLink(url) : window.open(url,'_blank');
+}
+$('dlpdf').onclick = () => download('pdf');
+$('dlmid').onclick = () => download('mid');
+$('del').onclick = async () => {
+  if(!current?.id) return;
+  const go = async ()=>{ try{ await api('/api/jobs/'+current.id,{method:'DELETE'}); goHome() }catch(e){ toast(e.message) } };
+  tg?.showConfirm ? tg.showConfirm('Удалить эту расшифровку?', ok=>ok&&go()) : (confirm('Удалить?')&&go());
+};
+loadList();
+</script>
+</body>
+</html>

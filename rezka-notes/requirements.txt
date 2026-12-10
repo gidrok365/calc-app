@@ -8,3 +8,4 @@ mir_eval==0.8.2
 pretty_midi==0.2.11.post0
 resampy==0.4.3
 typing-extensions
+aiohttp>=3.9,<4
