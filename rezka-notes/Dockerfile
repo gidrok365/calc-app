@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg lilypond
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt && pip install --no-deps basic-pitch==0.4.0
-COPY transcribe.py jobs.py web.py bot.py ./
+COPY transcribe.py gpfile.py jobs.py web.py bot.py ./
 COPY webapp ./webapp
 RUN useradd -u 10001 -m bot && mkdir -p /data && chown bot /data
 USER bot

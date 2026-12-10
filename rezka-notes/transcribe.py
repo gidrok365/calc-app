@@ -195,6 +195,13 @@ def _run(wav, title, lilypond_bin, work, progress, predict, model):
 ''' % (_esc(title)[:80], key_label, bpm, scale, staves)
 
     progress('engrave')
+    try:
+        from gpfile import write_gp5
+        write_gp5(os.path.join(work, 'score.gp5'), title, bpm, key_name, mode, lead, bass,
+                  n // 8, has_bass)
+    except Exception:  # noqa: BLE001 — tab export must never break the score
+        import logging
+        logging.getLogger('rezka-notes').exception('gp5 export failed')
     ly = os.path.join(work, 'score.ly')
     with open(ly, 'w', encoding='utf-8') as f:
         f.write(src)

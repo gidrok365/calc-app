@@ -17,7 +17,7 @@ log = logging.getLogger('rezka-notes.web')
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'webapp')
 MAX_UPLOAD = int(os.environ.get('MAX_UPLOAD_MB', '50')) * 1024 * 1024
 SAFE = re.compile(r'^[A-Za-z0-9_-]{8,40}$')
-FILE_OK = re.compile(r'^score(-page\d+)?\.(png|pdf|mid)$')
+FILE_OK = re.compile(r'^score(-page\d+)?\.(png|pdf|mid|gp5)$')
 
 
 def check_init_data(init_data, token, max_age=7 * 86400):
@@ -142,7 +142,7 @@ def make_app(queue, token, send_result, allowed=None):
             raise web.HTTPNotFound()
         safe = re.sub(r'[^\w\- ]', '', j.title).strip()[:60] or 'notes'
         headers = {'Cache-Control': 'private, max-age=86400'}
-        if name.endswith(('.pdf', '.mid')) and request.query.get('dl'):
+        if name.endswith(('.pdf', '.mid', '.gp5')) and request.query.get('dl'):
             ext = name.rsplit('.', 1)[1]
             from urllib.parse import quote
             headers['Content-Disposition'] = f"attachment; filename*=UTF-8''{quote(safe)}.{ext}"

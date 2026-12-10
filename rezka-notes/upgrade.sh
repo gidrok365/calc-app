@@ -40,7 +40,7 @@ echo "сеть Caddy: $NET, сайты: $SITES"
 
 say "Скачиваю новую версию"
 mkdir -p "$APP/webapp" "$APP/data"; chown -R 10001 "$APP/data"
-for f in bot.py jobs.py web.py transcribe.py requirements.txt Dockerfile compose.yaml webapp/index.html; do
+for f in bot.py jobs.py web.py transcribe.py gpfile.py requirements.txt Dockerfile compose.yaml webapp/index.html; do
   curl -fsSL "$BASE/$f" -o "$APP/$f"
 done
 cat > "$APP/compose.override.yaml" <<EOF

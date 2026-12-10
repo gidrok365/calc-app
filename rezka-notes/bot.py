@@ -7,7 +7,7 @@ import tempfile
 
 from aiohttp import web
 from telegram import (BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats,
-                      InlineKeyboardButton, InlineKeyboardMarkup, MenuButtonWebApp, Update, WebAppInfo)
+                      InlineKeyboardButton, InlineKeyboardMarkup, InputMediaDocument, MenuButtonWebApp, Update, WebAppInfo)
 from telegram.constants import ChatAction, ChatMemberStatus, ChatType
 from telegram.error import BadRequest
 from telegram.ext import (Application, ChatMemberHandler, CommandHandler, ContextTypes,
@@ -34,8 +34,8 @@ BOT_USERNAME = ''
 def hello():
     lim = transcribe.MAX_SECONDS // 60
     return ('🎼 Пришлите музыку — верну ноты.\n\n'
-            'Аудиофайл (mp3, wav, m4a, ogg, flac), голосовое или видео → PDF с партитурой '
-            '(мелодия + бас), MIDI, тональность и темп.\n\n'
+            'Аудиофайл (mp3, wav, m4a, ogg, flac), голосовое или видео → PDF с партитурой, '
+            'Guitar Pro с табами (гитара + бас), MIDI, тональность и темп.\n\n'
             '📱 В приложении — загрузка файлов до 50 МБ, превью нот и история.\n'
             '👥 В группе: ответьте на аудио командой /notes. Если сделать бота админом — '
             'он будет расписывать каждое аудио сам.\n\n'
@@ -92,7 +92,7 @@ def caption_of(job):
     return (f'🎼 {job.title}\n'
             f'Тональность: {r.get("key")} · темп ≈ {r.get("tempo")} BPM · {r.get("bars")} тактов\n'
             f'Чаще всего звучат: {r.get("scale")}\n'
-            'Черновик: сверяйте на слух, MIDI открывается в MuseScore.')[:1024]
+            'Ниже — Guitar Pro (табы гитары и баса) и MIDI. Черновик: сверяйте на слух.')[:1024]
 
 
 async def send_result(bot, chat_id, job, reply_to=None, thread_id=None):
@@ -101,9 +101,21 @@ async def send_result(bot, chat_id, job, reply_to=None, thread_id=None):
     kw = {k: v for k, v in kw.items() if v}
     with open(os.path.join(job.dir, 'score.pdf'), 'rb') as pdf:
         await bot.send_document(chat_id, pdf, filename=f'{safe}.pdf', caption=caption_of(job), **kw)
-    with open(os.path.join(job.dir, 'score.mid'), 'rb') as mid:
-        await bot.send_document(chat_id, mid, filename=f'{safe}.mid',
-                                **{k: v for k, v in kw.items() if k == 'message_thread_id'})
+    extra = {k: v for k, v in kw.items() if k == 'message_thread_id'}
+    files = [(os.path.join(job.dir, 'score.gp5'), f'{safe}.gp5'),
+             (os.path.join(job.dir, 'score.mid'), f'{safe}.mid')]
+    files = [(p, n) for p, n in files if os.path.exists(p)]
+    if len(files) > 1:
+        handles = [open(p, 'rb') for p, _ in files]
+        try:
+            await bot.send_media_group(chat_id, [InputMediaDocument(h, filename=n)
+                                                 for h, (_, n) in zip(handles, files)], **extra)
+        finally:
+            for h in handles:
+                h.close()
+    elif files:
+        with open(files[0][0], 'rb') as h:
+            await bot.send_document(chat_id, h, filename=files[0][1], **extra)
 
 
 async def process(update: Update, ctx: ContextTypes.DEFAULT_TYPE, msg, media):
@@ -187,7 +199,7 @@ async def notes_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     media = media_of(target) or media_of(msg)
     if not media:
         await msg.reply_text('Ответьте этой командой на сообщение с аудио, голосовым или видео — '
-                             'пришлю ноты.')
+                             'пришлю ноты и табы.')
         return
     if not allowed(update):
         return
@@ -234,7 +246,7 @@ async def post_init(app: Application):
     await app.bot.set_my_commands([BotCommand('notes', 'Расписать в ноты (ответом на аудио)')],
                                   scope=BotCommandScopeAllGroupChats())
     try:
-        await app.bot.set_my_short_description('Пришлите музыку — получите ноты (PDF + MIDI)')
+        await app.bot.set_my_short_description('Пришлите музыку — получите ноты, табы Guitar Pro и MIDI')
         await app.bot.set_my_description(hello()[:512])
         if WEBAPP_URL:
             await app.bot.set_chat_menu_button(menu_button=MenuButtonWebApp('Ноты', WebAppInfo(WEBAPP_URL)))
